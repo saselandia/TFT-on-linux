@@ -117,6 +117,6 @@ tft-linux play --wireless --codec h265 --bitrate 10M
 
 Añade a tu `~/.config/hypr/hyprland.conf`:
 ```ini
-source = /home/sasel/Projects/TFTlinux/packaging/hyprland-tft.conf
+source = /path/to/TFTlinux/packaging/hyprland-tft.conf
 ```
 Incluye `idleinhibit focus`, `immediate`, `keepaspectratio` y un ejemplo de atajo `SUPER+SHIFT+T` para lanzar TFT a 1440p pantalla completa.

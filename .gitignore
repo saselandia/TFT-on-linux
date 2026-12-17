@@ -18,3 +18,12 @@ platform-tools/
 *~
 .DS_Store
 compile_commands.json
+
+# Personal / local context & overrides
+CONTEXT.md
+CONTEXT.local.md
+*.local.*
+*.personal.*
+.env
+.env.*
+profiles/*.local.json
