@@ -47,9 +47,12 @@ public:
     std::optional<AdbDevice> pick_device(const std::string& preferred_serial, bool prefer_wireless) const;
 
     int get_sdk_version(const std::string& serial) const;
+    int get_current_user(const std::string& serial) const;
     std::string get_device_model(const std::string& serial) const;
     std::string get_device_wifi_ip(const std::string& serial) const;
     bool is_package_installed(const std::string& serial, const std::string& pkg) const;
+    int find_display_id_by_name(const std::string& serial, const std::string& name) const;
+    bool launch_app_for_user(const std::string& serial, const std::string& pkg, int user_id, int display_id) const;
 
     bool push(const std::string& serial, const std::string& local_path, const std::string& remote_path) const;
     int forward_ephemeral(const std::string& serial, const std::string& remote_socket) const;

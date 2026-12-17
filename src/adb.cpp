@@ -299,6 +299,74 @@ int AdbClient::get_sdk_version(const std::string& serial) const {
     return std::atoi(trim(r.stdout_str).c_str());
 }
 
+int AdbClient::get_current_user(const std::string& serial) const {
+    auto r = exec_device(serial, {"shell", "am", "get-current-user"});
+    if (r.exit_code != 0) return 0;
+    std::string s = trim(r.stdout_str);
+    return s.empty() ? 0 : std::atoi(s.c_str());
+}
+
+int AdbClient::find_display_id_by_name(const std::string& serial, const std::string& name) const {
+    auto r = exec_device(serial, {"shell", "dumpsys", "display"});
+    if (r.exit_code != 0) return -1;
+    std::istringstream iss(r.stdout_str);
+    std::string line;
+    int last_id = -1;
+    std::smatch m;
+    const std::regex re_id(R"(mDisplayId=(\d+))");
+    while (std::getline(iss, line)) {
+        if (std::regex_search(line, m, re_id)) {
+            last_id = std::atoi(m[1].str().c_str());
+        }
+        if (line.find(name) != std::string::npos) {
+            if (std::regex_search(line, m, std::regex(R"(displayId[= ](\d+))"))) {
+                return std::atoi(m[1].str().c_str());
+            }
+            if (last_id > 0) return last_id;
+        }
+    }
+    return -1;
+}
+
+bool AdbClient::launch_app_for_user(const std::string& serial, const std::string& pkg,
+                                    int user_id, int display_id) const {
+    auto res = exec_device(serial, {
+        "shell", "cmd", "package", "resolve-activity",
+        "--user", std::to_string(user_id), "--brief", pkg
+    });
+    std::string component;
+    if (res.exit_code == 0) {
+        std::istringstream iss(res.stdout_str);
+        std::string line;
+        while (std::getline(iss, line)) {
+            line = trim(line);
+            if (line.find('/') != std::string::npos) {
+                component = line;
+            }
+        }
+    }
+    std::vector<std::string> args = {
+        "shell", "am", "start",
+        "--user", std::to_string(user_id),
+    };
+    if (display_id >= 0) {
+        args.push_back("--display");
+        args.push_back(std::to_string(display_id));
+    }
+    if (!component.empty()) {
+        args.push_back("-n");
+        args.push_back(component);
+    } else {
+        args.push_back("-a");
+        args.push_back("android.intent.action.MAIN");
+        args.push_back("-c");
+        args.push_back("android.intent.category.LAUNCHER");
+        args.push_back(pkg);
+    }
+    auto r = exec_device(serial, args);
+    return r.exit_code == 0 && r.stdout_str.find("Error:") == std::string::npos;
+}
+
 std::string AdbClient::get_device_model(const std::string& serial) const {
     auto r = exec_device(serial, {"shell", "getprop", "ro.product.model"});
     if (r.exit_code != 0) return {};

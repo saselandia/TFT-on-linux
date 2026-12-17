@@ -321,10 +321,13 @@ void VideoDecoder::run_loop(int fd, std::string hwdec_pref) {
         win_bytes += ph.size;
 
         if (ph.is_config) {
-            pkt->pts = AV_NOPTS_VALUE;
             if (must_merge_config) {
                 config_blob.assign(pkt->data, pkt->data + pkt->size);
             }
+            // Do not feed bare H.264/H.265 SPS/PPS config packets to the decoder
+            // (CUDA/NVDEC returns AVERROR_INVALIDDATA for config-only packets);
+            // they are prepended to the immediately following keyframe instead.
+            continue;
         } else {
             pkt->pts = ph.pts;
             if (ph.is_keyframe) {

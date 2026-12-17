@@ -152,8 +152,9 @@ void AudioPlayer::run_loop(int fd) {
         if (!ScrcpyServerSession::recv_all(fd, pkt->data, ph.size)) break;
 
         if (ph.is_config) {
-            // Pass extradata / config packet to decoder (e.g. AAC/FLAC)
-            if (ctx && !is_raw_pcm) {
+            // Opus CSD (OpusHead) is not a raw Opus audio packet; skip it for Opus.
+            // Pass config packets only for codecs that consume in-band config (e.g. AAC/FLAC).
+            if (ctx && !is_raw_pcm && raw_codec_id != proto::kCodecOpus) {
                 avcodec_send_packet(ctx, pkt);
             }
             continue;

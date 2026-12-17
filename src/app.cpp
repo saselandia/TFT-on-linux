@@ -391,8 +391,31 @@ int run_play_session(const AppConfig& cfg) {
     }
 
     if (cfg.auto_launch_tft && !cfg.package_name.empty()) {
-        LOGI("app", "Launching %s on device...", cfg.package_name.c_str());
-        session.send_start_app(cfg.package_name);
+        int cur_user = adb.get_current_user(dev.serial);
+        if (cur_user > 0) {
+            // Secondary Android/GrapheneOS profile: scrcpy START_APP only queries user 0,
+            // so launch directly via `am start --user <cur_user> --display <vd_id>`.
+            int target_disp = 0;
+            if (launch.virtual_display) {
+                for (int attempt = 0; attempt < 15; ++attempt) {
+                    int vd_id = adb.find_display_id_by_name(dev.serial, "TFT-Linux");
+                    if (vd_id > 0) {
+                        target_disp = vd_id;
+                        break;
+                    }
+                    std::this_thread::sleep_for(std::chrono::milliseconds(80));
+                }
+            }
+            LOGI("app", "Launching %s for user %d on display %d...",
+                 cfg.package_name.c_str(), cur_user, target_disp);
+            if (!adb.launch_app_for_user(dev.serial, cfg.package_name, cur_user, target_disp)) {
+                LOGW("app", "am start failed for user %d; falling back to scrcpy START_APP", cur_user);
+                session.send_start_app(cfg.package_name);
+            }
+        } else {
+            LOGI("app", "Launching %s on device...", cfg.package_name.c_str());
+            session.send_start_app(cfg.package_name);
+        }
     }
 
     // Initialize native Wayland + PipeWire SDL2
