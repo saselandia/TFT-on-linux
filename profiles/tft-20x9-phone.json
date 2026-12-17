@@ -1,0 +1,39 @@
+{
+  "name": "tft-20x9-phone",
+  "description": "Default 20:9 physical phone mirror layout. Press F9 in-game to calibrate precisely to your phone.",
+  "aspect_hint": "20:9",
+  "right_click_moves_tactician": true,
+  "sell_drag_duration_ms": 55,
+  "sell_drag_steps": 8,
+  "deploy_drag_duration_ms": 55,
+  "deploy_drag_steps": 8,
+  "bench_y_threshold": 0.68,
+  "home_scout_index": 0,
+  "points": {
+    "reroll":      { "x": 0.105, "y": 0.900, "key": "D",     "label": "Reroll" },
+    "buy_xp":      { "x": 0.105, "y": 0.780, "key": "F",     "label": "Buy XP" },
+    "shop_toggle": { "x": 0.910, "y": 0.895, "key": "S",     "label": "Shop" },
+    "shop_lock":   { "x": 0.835, "y": 0.735, "key": "A",     "label": "Lock" },
+    "sell_zone":   { "x": 0.905, "y": 0.560, "key": "E",     "label": "Sell Zone" },
+    "shop_1":      { "x": 0.250, "y": 0.875, "key": "1",     "label": "Shop 1" },
+    "shop_2":      { "x": 0.375, "y": 0.875, "key": "2",     "label": "Shop 2" },
+    "shop_3":      { "x": 0.500, "y": 0.875, "key": "3",     "label": "Shop 3" },
+    "shop_4":      { "x": 0.625, "y": 0.875, "key": "4",     "label": "Shop 4" },
+    "shop_5":      { "x": 0.750, "y": 0.875, "key": "5",     "label": "Shop 5" },
+    "home_board":  { "x": 0.940, "y": 0.165, "key": "Space", "label": "Home" },
+    "board_drop":  { "x": 0.500, "y": 0.500, "key": "W",     "label": "Board Drop" },
+    "bench_drop":  { "x": 0.500, "y": 0.740, "key": "W",     "label": "Bench Drop" },
+    "team_planner":{ "x": 0.805, "y": 0.065, "key": "T",     "label": "Planner" },
+    "extra_action":{ "x": 0.070, "y": 0.075, "key": "G",     "label": "Extra" }
+  },
+  "scouts": [
+    { "x": 0.940, "y": 0.165, "label": "P1" },
+    { "x": 0.940, "y": 0.245, "label": "P2" },
+    { "x": 0.940, "y": 0.325, "label": "P3" },
+    { "x": 0.940, "y": 0.405, "label": "P4" },
+    { "x": 0.940, "y": 0.485, "label": "P5" },
+    { "x": 0.940, "y": 0.565, "label": "P6" },
+    { "x": 0.940, "y": 0.645, "label": "P7" },
+    { "x": 0.940, "y": 0.725, "label": "P8" }
+  ]
+}

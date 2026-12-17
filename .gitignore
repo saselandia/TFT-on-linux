@@ -1,0 +1,20 @@
+# Build directories
+/build/
+/build-*/
+*.o
+*.a
+*.so
+
+# Local downloaded runtimes (never commit binaries)
+/runtime/
+scrcpy-server*
+platform-tools/
+
+# Editor / IDE / OS
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+compile_commands.json

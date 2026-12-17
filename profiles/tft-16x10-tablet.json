@@ -1,0 +1,39 @@
+{
+  "name": "tft-16x10-tablet",
+  "description": "Default 16:10 layout for tablets or 2560x1600/240 virtual displays. Press F9 in-game to fine-tune.",
+  "aspect_hint": "16:10",
+  "right_click_moves_tactician": true,
+  "sell_drag_duration_ms": 55,
+  "sell_drag_steps": 8,
+  "deploy_drag_duration_ms": 55,
+  "deploy_drag_steps": 8,
+  "bench_y_threshold": 0.67,
+  "home_scout_index": 0,
+  "points": {
+    "reroll":      { "x": 0.080, "y": 0.910, "key": "D",     "label": "Reroll" },
+    "buy_xp":      { "x": 0.080, "y": 0.790, "key": "F",     "label": "Buy XP" },
+    "shop_toggle": { "x": 0.925, "y": 0.900, "key": "S",     "label": "Shop" },
+    "shop_lock":   { "x": 0.855, "y": 0.740, "key": "A",     "label": "Lock" },
+    "sell_zone":   { "x": 0.925, "y": 0.565, "key": "E",     "label": "Sell Zone" },
+    "shop_1":      { "x": 0.220, "y": 0.880, "key": "1",     "label": "Shop 1" },
+    "shop_2":      { "x": 0.358, "y": 0.880, "key": "2",     "label": "Shop 2" },
+    "shop_3":      { "x": 0.495, "y": 0.880, "key": "3",     "label": "Shop 3" },
+    "shop_4":      { "x": 0.632, "y": 0.880, "key": "4",     "label": "Shop 4" },
+    "shop_5":      { "x": 0.770, "y": 0.880, "key": "5",     "label": "Shop 5" },
+    "home_board":  { "x": 0.945, "y": 0.165, "key": "Space", "label": "Home" },
+    "board_drop":  { "x": 0.500, "y": 0.500, "key": "W",     "label": "Board Drop" },
+    "bench_drop":  { "x": 0.500, "y": 0.740, "key": "W",     "label": "Bench Drop" },
+    "team_planner":{ "x": 0.820, "y": 0.065, "key": "T",     "label": "Planner" },
+    "extra_action":{ "x": 0.055, "y": 0.075, "key": "G",     "label": "Extra" }
+  },
+  "scouts": [
+    { "x": 0.945, "y": 0.165, "label": "P1" },
+    { "x": 0.945, "y": 0.245, "label": "P2" },
+    { "x": 0.945, "y": 0.325, "label": "P3" },
+    { "x": 0.945, "y": 0.405, "label": "P4" },
+    { "x": 0.945, "y": 0.485, "label": "P5" },
+    { "x": 0.945, "y": 0.565, "label": "P6" },
+    { "x": 0.945, "y": 0.645, "label": "P7" },
+    { "x": 0.945, "y": 0.725, "label": "P8" }
+  ]
+}
