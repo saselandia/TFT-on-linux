@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=TFTLinux
+GenericName=Teamfight Tactics Desktop Client
+Comment=Play Teamfight Tactics on Linux via scrcpy v5.1 Virtual Display with PC hotkeys
+Exec=tft-linux play
+Icon=input-gaming
+Terminal=false
+Categories=Game;StrategyGame;
+Keywords=TFT;Teamfight Tactics;Riot;scrcpy;Android;
+StartupWMClass=TFTLinux

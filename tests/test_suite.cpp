@@ -1,0 +1,362 @@
+#include "cli.hpp"
+#include "demo_scene.hpp"
+#include "gesture_runner.hpp"
+#include "profile.hpp"
+#include "protocol.hpp"
+#include "server.hpp"
+#include "tft_input.hpp"
+
+#include <cmath>
+#include <cstdio>
+#include <cstdlib>
+#include <iostream>
+#include <string>
+#include <vector>
+
+using namespace tft;
+
+namespace {
+
+int g_failures = 0;
+
+#define EXPECT_TRUE(cond) do { \
+    if (!(cond)) { \
+        std::fprintf(stderr, "FAIL [%s:%d]: %s\n", __FILE__, __LINE__, #cond); \
+        g_failures++; \
+    } \
+} while (0)
+
+#define EXPECT_EQ(a, b) do { \
+    auto _va = (a); auto _vb = (b); \
+    if (!(_va == _vb)) { \
+        std::fprintf(stderr, "FAIL [%s:%d]: %s != %s\n", __FILE__, __LINE__, #a, #b); \
+        g_failures++; \
+    } \
+} while (0)
+
+#define EXPECT_NEAR(a, b, eps) do { \
+    double _da = static_cast<double>(a), _db = static_cast<double>(b); \
+    if (std::fabs(_da - _db) > (eps)) { \
+        std::fprintf(stderr, "FAIL [%s:%d]: |%.6f - %.6f| > %.6f\n", __FILE__, __LINE__, _da, _db, (eps)); \
+        g_failures++; \
+    } \
+} while (0)
+
+struct RecordedTouch {
+    proto::MotionAction action;
+    uint64_t pointer_id;
+    int32_t x;
+    int32_t y;
+    uint16_t w;
+    uint16_t h;
+    float pressure;
+};
+
+class MockControlSink : public ControlSink {
+public:
+    std::vector<RecordedTouch> touches;
+    std::vector<std::pair<proto::KeyAction, uint32_t>> keycodes;
+    std::vector<std::string> texts;
+    int back_events = 0;
+    int power_events = 0;
+
+    bool send_touch(proto::MotionAction action, uint64_t pointer_id,
+                    int32_t x, int32_t y, uint16_t screen_w, uint16_t screen_h,
+                    float pressure, uint32_t, uint32_t) override {
+        touches.push_back({action, pointer_id, x, y, screen_w, screen_h, pressure});
+        return true;
+    }
+    bool send_keycode(proto::KeyAction action, uint32_t android_keycode, uint32_t, uint32_t) override {
+        keycodes.push_back({action, android_keycode});
+        return true;
+    }
+    bool send_text(const std::string& utf8) override {
+        texts.push_back(utf8);
+        return true;
+    }
+    bool send_scroll(int32_t, int32_t, uint16_t, uint16_t, float, float) override { return true; }
+    bool send_back_or_screen_on(proto::KeyAction) override { back_events++; return true; }
+    bool send_set_display_power(bool) override { power_events++; return true; }
+    bool send_start_app(const std::string&) override { return true; }
+    bool send_resize_display(uint16_t, uint16_t) override { return true; }
+};
+
+void test_protocol_wire_format() {
+    // 1. Touch packet byte-exact verification against Genymobile/scrcpy v5.1
+    auto t = proto::serialize_touch(proto::MotionAction::Down, proto::kPointerIdTftTap,
+                                    960, 540, 1920, 1080, 1.0f,
+                                    proto::kButtonPrimary, proto::kButtonPrimary);
+    EXPECT_EQ(t.size(), 32u);
+    EXPECT_EQ(t[0], static_cast<uint8_t>(proto::ControlMsgType::InjectTouchEvent));
+    EXPECT_EQ(t[1], static_cast<uint8_t>(proto::MotionAction::Down));
+    EXPECT_EQ(proto::read_u64be(&t[2]), proto::kPointerIdTftTap);
+    EXPECT_EQ(proto::read_u32be(&t[10]), 960u);
+    EXPECT_EQ(proto::read_u32be(&t[14]), 540u);
+    EXPECT_EQ(proto::read_u16be(&t[18]), 1920u);
+    EXPECT_EQ(proto::read_u16be(&t[20]), 1080u);
+    EXPECT_EQ(proto::read_u16be(&t[22]), 0xFFFFu);
+    EXPECT_EQ(proto::read_u32be(&t[24]), proto::kButtonPrimary);
+    EXPECT_EQ(proto::read_u32be(&t[28]), proto::kButtonPrimary);
+
+    // 2. StartApp & ResizeDisplay
+    auto app = proto::serialize_start_app("com.riotgames.league.teamfighttactics");
+    EXPECT_EQ(app[0], static_cast<uint8_t>(proto::ControlMsgType::StartApp));
+    EXPECT_EQ(app[1], 37u);
+    EXPECT_EQ(app.size(), 39u);
+
+    auto rsz = proto::serialize_resize_display(2560, 1440);
+    EXPECT_EQ(rsz[0], static_cast<uint8_t>(proto::ControlMsgType::ResizeDisplay));
+    EXPECT_EQ(proto::read_u16be(&rsz[1]), 2560u);
+    EXPECT_EQ(proto::read_u16be(&rsz[3]), 1440u);
+
+    // 3. Session packet header vs media packet header
+    uint8_t sess_hdr[12] = {};
+    sess_hdr[0] = 0x80;
+    sess_hdr[3] = 0x01; // client_resized
+    proto::write_u32be(&sess_hdr[4], 2560);
+    proto::write_u32be(&sess_hdr[8], 1440);
+    auto sh = proto::parse_packet_header(sess_hdr);
+    EXPECT_TRUE(sh.is_session);
+    EXPECT_TRUE(sh.client_resized);
+    EXPECT_EQ(sh.width, 2560u);
+    EXPECT_EQ(sh.height, 1440u);
+
+    uint8_t media_hdr[12] = {};
+    uint64_t pts_flags = proto::kPacketFlagKeyFrame | 1234567ULL;
+    proto::write_u64be(&media_hdr[0], pts_flags);
+    proto::write_u32be(&media_hdr[8], 8192);
+    auto mh = proto::parse_packet_header(media_hdr);
+    EXPECT_TRUE(!mh.is_session);
+    EXPECT_TRUE(!mh.is_config);
+    EXPECT_TRUE(mh.is_keyframe);
+    EXPECT_EQ(mh.pts, 1234567);
+    EXPECT_EQ(mh.size, 8192u);
+
+    // 4. Device message parser
+    uint8_t clip_msg[9] = {0, 0, 0, 0, 4, 't', 'e', 's', 't'};
+    proto::DeviceMsgType dtype{};
+    EXPECT_EQ(proto::parse_device_msg_size(clip_msg, 4, &dtype), 0); // incomplete header
+    EXPECT_EQ(proto::parse_device_msg_size(clip_msg, 7, &dtype), 0); // incomplete body
+    EXPECT_EQ(proto::parse_device_msg_size(clip_msg, 9, &dtype), 9);
+    EXPECT_EQ(dtype, proto::DeviceMsgType::Clipboard);
+}
+
+void test_cli_parser() {
+    bool ok = false;
+    EXPECT_EQ(parse_bitrate_string("12M", &ok), 12'000'000u);
+    EXPECT_TRUE(ok);
+    EXPECT_EQ(parse_bitrate_string("8500K", &ok), 8'500'000u);
+    EXPECT_TRUE(ok);
+    EXPECT_EQ(parse_bitrate_string("bad", &ok), 0u);
+    EXPECT_TRUE(!ok);
+
+    const char* argv[] = {
+        "tft-linux", "play", "--1440p", "--pbe", "--codec", "h265",
+        "--bitrate", "16M", "--fps", "120", "--hwdec", "cuda", "--audio-dup", "--screen-on"
+    };
+    auto r = parse_cli(static_cast<int>(sizeof(argv) / sizeof(argv[0])), const_cast<char**>(argv));
+    EXPECT_TRUE(r.ok);
+    EXPECT_EQ(r.config.command, Command::Play);
+    EXPECT_TRUE(r.config.virtual_display);
+    EXPECT_EQ(r.config.virtual_spec, std::string("2560x1440/320"));
+    EXPECT_EQ(r.config.package_name, std::string("com.riotgames.league.teamfighttactics.pbe"));
+    EXPECT_EQ(r.config.video_codec, std::string("h265"));
+    EXPECT_EQ(r.config.video_bitrate, 16'000'000u);
+    EXPECT_EQ(r.config.max_fps, 120u);
+    EXPECT_EQ(r.config.hwdec, std::string("cuda"));
+    EXPECT_TRUE(r.config.audio_dup);
+    EXPECT_TRUE(!r.config.screen_off);
+}
+
+void test_viewport_and_profile_json() {
+    ViewportTransform vp;
+    // 2560x1440 monitor displaying 1920x1080 -> exact 16:9 fill
+    vp.recompute(2560, 1440, 1920, 1080);
+    EXPECT_EQ(vp.dst_x, 0);
+    EXPECT_EQ(vp.dst_y, 0);
+    EXPECT_EQ(vp.dst_w, 2560);
+    EXPECT_EQ(vp.dst_h, 1440);
+
+    // 2560x1440 monitor displaying 2400x1080 (20:9 phone) -> top/bottom letterbox
+    vp.recompute(2560, 1440, 2400, 1080);
+    EXPECT_EQ(vp.dst_x, 0);
+    EXPECT_EQ(vp.dst_w, 2560);
+    EXPECT_EQ(vp.dst_h, 1152);
+    EXPECT_EQ(vp.dst_y, 144);
+
+    double nx = 0, ny = 0;
+    EXPECT_TRUE(vp.window_to_norm(1280.0, 720.0, nx, ny));
+    EXPECT_NEAR(nx, 0.5, 1e-4);
+    EXPECT_NEAR(ny, 0.5, 1e-4);
+
+    int32_t fx = 0, fy = 0;
+    vp.norm_to_frame(0.5, 0.5, fx, fy);
+    EXPECT_EQ(fx, 1200);
+    EXPECT_EQ(fy, 540);
+
+    // Profile JSON round-trip
+    TftProfile orig = make_builtin_profile("tft-16x9-virtual");
+    orig.points["reroll"].x = 0.1111;
+    orig.points["reroll"].y = 0.8888;
+    orig.bench_y_threshold = 0.6950;
+    orig.right_click_moves_tactician = false;
+
+    std::string json = serialize_profile_json(orig);
+    TftProfile parsed;
+    std::string err;
+    EXPECT_TRUE(parse_profile_json(json, parsed, &err));
+    EXPECT_EQ(parsed.name, orig.name);
+    EXPECT_NEAR(parsed.points["reroll"].x, 0.1111, 1e-4);
+    EXPECT_NEAR(parsed.points["reroll"].y, 0.8888, 1e-4);
+    EXPECT_NEAR(parsed.bench_y_threshold, 0.6950, 1e-4);
+    EXPECT_EQ(parsed.right_click_moves_tactician, false);
+    EXPECT_EQ(parsed.scouts.size(), 8u);
+
+    TftProfile bad;
+    EXPECT_TRUE(!parse_profile_json("{ invalid json", bad, &err));
+}
+
+void test_tft_input_and_gestures() {
+    MockControlSink sink;
+    GestureRunner gestures(sink, false); // synchronous deterministic test mode
+    TftProfile profile = make_builtin_profile("tft-16x9-virtual");
+    TftInputEngine input(sink, gestures, profile);
+
+    ViewportTransform vp;
+    vp.recompute(1920, 1080, 1920, 1080);
+
+    // 1. Reroll [D] -> exact DOWN + UP tap at reroll coords
+    input.on_key(SDLK_d, 0, true, false, vp);
+    EXPECT_EQ(sink.touches.size(), 2u);
+    EXPECT_EQ(sink.touches[0].action, proto::MotionAction::Down);
+    EXPECT_EQ(sink.touches[1].action, proto::MotionAction::Up);
+    int32_t exp_x = 0, exp_y = 0;
+    vp.norm_to_frame(profile.points["reroll"].x, profile.points["reroll"].y, exp_x, exp_y);
+    EXPECT_EQ(sink.touches[0].x, exp_x);
+    EXPECT_EQ(sink.touches[0].y, exp_y);
+
+    // 2. Hover unit + [E] Sell -> smooth drag from cursor to sell_zone
+    sink.touches.clear();
+    input.on_mouse_motion(960.0, 540.0, vp);
+    input.on_key(SDLK_e, 0, true, false, vp);
+    // 1 DOWN + sell_drag_steps MOVEs + 1 UP
+    EXPECT_EQ(sink.touches.size(), static_cast<size_t>(profile.sell_drag_steps + 2));
+    EXPECT_EQ(sink.touches.front().action, proto::MotionAction::Down);
+    EXPECT_EQ(sink.touches.front().pointer_id, proto::kPointerIdTftDrag);
+    EXPECT_EQ(sink.touches.front().x, 960);
+    EXPECT_EQ(sink.touches.front().y, 540);
+    EXPECT_EQ(sink.touches.back().action, proto::MotionAction::Up);
+    int32_t sell_x = 0, sell_y = 0;
+    vp.norm_to_frame(profile.points["sell_zone"].x, profile.points["sell_zone"].y, sell_x, sell_y);
+    EXPECT_EQ(sink.touches.back().x, sell_x);
+    EXPECT_EQ(sink.touches.back().y, sell_y);
+
+    // 3. Smart [W] Deploy (from Bench -> Board) & Bench (from Board -> Bench)
+    sink.touches.clear();
+    input.on_mouse_motion(960.0, 800.0, vp); // y=0.74 >= bench_y_threshold(0.67) -> Deploy to board
+    input.on_key(SDLK_w, 0, true, false, vp);
+    int32_t board_x = 0, board_y = 0;
+    vp.norm_to_frame(profile.points["board_drop"].x, profile.points["board_drop"].y, board_x, board_y);
+    EXPECT_EQ(sink.touches.back().x, board_x);
+    EXPECT_EQ(sink.touches.back().y, board_y);
+
+    sink.touches.clear();
+    input.on_mouse_motion(960.0, 400.0, vp); // y=0.37 < 0.67 -> Return to bench
+    input.on_key(SDLK_w, 0, true, false, vp);
+    int32_t bench_x = 0, bench_y = 0;
+    vp.norm_to_frame(profile.points["bench_drop"].x, profile.points["bench_drop"].y, bench_x, bench_y);
+    EXPECT_EQ(sink.touches.back().x, bench_x);
+    EXPECT_EQ(sink.touches.back().y, bench_y);
+
+    // 4. Right-Click moves Tactician (does NOT send Android BACK), Alt+Right-Click DOES send BACK
+    sink.touches.clear();
+    input.on_mouse_button(SDL_BUTTON_RIGHT, true, 0, 600.0, 400.0, vp);
+    input.on_mouse_button(SDL_BUTTON_RIGHT, false, 0, 600.0, 400.0, vp);
+    EXPECT_EQ(sink.back_events, 0);
+    EXPECT_EQ(sink.touches.size(), 2u);
+    EXPECT_EQ(sink.touches[0].pointer_id, proto::kPointerIdTftRightClick);
+
+    input.on_mouse_button(SDL_BUTTON_RIGHT, true, KMOD_ALT, 600.0, 400.0, vp);
+    EXPECT_EQ(sink.back_events, 1);
+
+    // 5. Scouting cycler Q / R and Space Home
+    EXPECT_EQ(input.scout_index(), 0);
+    input.on_key(SDLK_r, 0, true, false, vp);
+    EXPECT_EQ(input.scout_index(), 1);
+    input.on_key(SDLK_q, 0, true, false, vp);
+    EXPECT_EQ(input.scout_index(), 0);
+    input.on_key(SDLK_q, 0, true, false, vp); // wrap backward 0 -> 7
+    EXPECT_EQ(input.scout_index(), 7);
+    input.on_key(SDLK_SPACE, 0, true, false, vp); // reset home
+    EXPECT_EQ(input.scout_index(), 0);
+
+    // 6. Typing mode [F12] suppresses game taps and forwards text
+    sink.touches.clear();
+    input.on_key(SDLK_F12, 0, true, false, vp);
+    EXPECT_EQ(input.mode(), InputMode::Typing);
+    input.on_key(SDLK_d, 0, true, false, vp);
+    EXPECT_EQ(sink.touches.size(), 0u);
+    input.on_text_input("gg wp");
+    EXPECT_EQ(sink.texts.size(), 1u);
+    EXPECT_EQ(sink.texts[0], std::string("gg wp"));
+    input.on_key(SDLK_F12, 0, true, false, vp);
+    EXPECT_EQ(input.mode(), InputMode::Game);
+
+    // 7. Calibration mode [F9] snap-to-cursor
+    input.on_key(SDLK_F9, 0, true, false, vp);
+    EXPECT_EQ(input.mode(), InputMode::Calibrating);
+    input.on_mouse_motion(384.0, 864.0, vp); // nx=0.2, ny=0.8
+    input.on_key(SDLK_d, 0, true, false, vp);
+    EXPECT_NEAR(profile.points["reroll"].x, 0.2, 1e-3);
+    EXPECT_NEAR(profile.points["reroll"].y, 0.8, 1e-3);
+    EXPECT_TRUE(input.profile_dirty());
+}
+
+void test_demo_arena_integration() {
+    TftProfile profile = make_builtin_profile("tft-16x9-virtual");
+    DemoTftArena arena(profile, 1920, 1080);
+    GestureRunner gestures(arena, false);
+    TftInputEngine input(arena, gestures, profile);
+    ViewportTransform vp;
+    vp.recompute(1920, 1080, 1920, 1080);
+
+    int initial_gold = arena.gold();
+    int initial_units = arena.units_count();
+
+    // Reroll costs 2g
+    input.on_key(SDLK_d, 0, true, false, vp);
+    EXPECT_EQ(arena.gold(), initial_gold - 2);
+
+    // Buy XP costs 4g
+    input.on_key(SDLK_f, 0, true, false, vp);
+    EXPECT_EQ(arena.gold(), initial_gold - 6);
+
+    // Hover Vi at (0.44, 0.44) and press E to sell (+3g, units - 1)
+    input.on_mouse_motion(0.44 * 1920.0, 0.44 * 1080.0, vp);
+    input.on_key(SDLK_e, 0, true, false, vp);
+    EXPECT_EQ(arena.units_count(), initial_units - 1);
+    EXPECT_EQ(arena.gold(), initial_gold - 6 + 3);
+
+    // Scout opponent 2 via R and return via Space
+    input.on_key(SDLK_r, 0, true, false, vp);
+    EXPECT_EQ(arena.active_board(), 1);
+    input.on_key(SDLK_SPACE, 0, true, false, vp);
+    EXPECT_EQ(arena.active_board(), 0);
+}
+
+} // namespace
+
+int main() {
+    test_protocol_wire_format();
+    test_cli_parser();
+    test_viewport_and_profile_json();
+    test_tft_input_and_gestures();
+    test_demo_arena_integration();
+
+    if (g_failures == 0) {
+        std::printf("ALL TFTLINUX TESTS PASSED!\n");
+        return 0;
+    }
+    std::fprintf(stderr, "%d test assertions failed.\n", g_failures);
+    return 1;
+}
