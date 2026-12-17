@@ -185,13 +185,13 @@ int run_demo_session(const AppConfig& cfg) {
         SDL_GetRendererOutputSize(renderer, &ow, &oh);
         vp.recompute(ow, oh, 1920, 1080);
         // Exercise real hotkeys & gestures in headless verification mode
-        input.on_key(SDLK_d, 0, true, false, vp);
+        input.on_key(SDLK_SPACE, 0, true, false, vp);
         input.on_key(SDLK_f, 0, true, false, vp);
         input.on_key(SDLK_1, 0, true, false, vp);
         input.on_mouse_motion(vp.dst_x + 0.44 * vp.dst_w, vp.dst_y + 0.44 * vp.dst_h, vp);
         input.on_key(SDLK_e, 0, true, false, vp);
         input.on_key(SDLK_r, 0, true, false, vp);
-        input.on_key(SDLK_SPACE, 0, true, false, vp);
+        input.on_key(SDLK_h, 0, true, false, vp);
         input.set_mode(InputMode::Calibrating);
     }
 

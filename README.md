@@ -13,11 +13,11 @@ En 2026, Riot Vanguard (`vgk.sys`) bloquea el cliente de PC en Linux/VMs y **Mob
 | Característica | `scrcpy` puro | `Ankk4/tft-linux` | `QtScrcpy` / `scrcpy-mask` | **TFTLinux** |
 |---|---|---|---|---|
 | **Protocolo `scrcpy v5.1` + Virtual Display 16:9** | ✅ | ❌ (solo espejo) | ❌ / ⚠️ | ✅ (`1920x1080/240` o `--1440p` + fallback espejo) |
-| **Latencia de atajos (`D`, `F`, `1-5`)** | ❌ | ⚠️ 3 saltos USB (`uhid→getevent→2º server`) | ✅ | ✅ **1 solo socket `TCP_NODELAY` (< 0,5 ms)** |
+| **Latencia de atajos (`Space`, `F`, `1-5`)** | ❌ | ⚠️ 3 saltos USB (`uhid→getevent→2º server`) | ✅ | ✅ **1 solo socket `TCP_NODELAY` (< 0,5 ms)** |
 | **`E` — Vender unidad bajo el cursor** | ❌ | ❌ (imposible sin posición ratón) | ❌ | ✅ **Arrastre táctil interpolado desde el cursor** |
 | **`W` — Subir/bajar del banquillo bajo cursor** | ❌ | ❌ | ❌ | ✅ **Detección automática tablero ↔ banquillo** |
 | **Clic Derecho = Mover Minileyenda / Carrusel** | ❌ (manda `BACK`) | ❌ (manda `BACK`) | ⚠️ | ✅ **Clic y arrastre continuo (`Alt+RMB` = Back)** |
-| **Scouting (`Q` / `R` + `Space` casa)** | ❌ | ❌ | ❌ | ✅ **Cicla 8 rivales con indicador en HUD** |
+| **Scouting (`Q` / `R` + `H` casa)** | ❌ | ❌ | ❌ | ✅ **Cicla 8 rivales con indicador en HUD** |
 | **Calibrador visual en vivo dentro de Wayland** | ❌ | ❌ (tocar móvil con `getevent`) | ⚠️ (roto en Hyprland) | ✅ **`F9`: arrastrar o hover+tecla en la misma ventana** |
 | **Decodificación GPU + Audio PipeWire** | ✅ (v5+) | ⚠️ | ❌ / ⚠️ | ✅ **CUDA/VAAPI/Vulkan + `SDL_AUDIODRIVER=pipewire`** |
 | **Arena Demo interactiva sin móvil** | ❌ | ❌ | ❌ | ✅ (`tft-linux demo`) |
@@ -95,12 +95,12 @@ tft-linux play --wireless --codec h265 --bitrate 10M
 |---|---|
 | **Clic Izquierdo** | Seleccionar, comprar, arrastrar unidades/objetos |
 | **Clic Derecho** | **Mover Minileyenda / Carrusel** (clic o mantener y arrastrar) |
-| **`D`** / **`F`** | **Reroll** / **Comprar EXP** |
+| **`Space`** / **`F`** | **Reroll** / **Comprar EXP** |
 | **`1` – `5`** | Comprar cartas 1 a 5 de la tienda |
 | **`E`** | **Vender unidad bajo el cursor** (arrastre táctil suavizado a la zona de venta) |
 | **`W`** | **Subir al tablero / Bajar al banquillo** la unidad bajo el cursor |
 | **`Q` / `R`** | **Scouting**: rival anterior / siguiente (8 retratos) |
-| **`Space`** | Volver instantáneamente a **tu tablero** |
+| **`H`** | Volver instantáneamente a **tu tablero** |
 | **`S` / `Tab`** | Abrir / Cerrar tienda |
 | **`A`** / **`T`** / **`G`** | Bloquear tienda / Team Planner / Extra |
 | **`F1`** / **`F2`** | Mostrar/Ocultar badges del HUD / barra superior |

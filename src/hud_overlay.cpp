@@ -349,7 +349,7 @@ void HudOverlay::render(
     if (calibrating) {
         std::string help =
             "CALIBRATION: Drag any handle OR hover over a TFT button & press its key "
-            "(D, F, E, S, A, T, G, 1-5, Space, Shift+1..8 Scouts, Shift+B Board, Shift+N Bench)  •  F9 / Esc saves";
+            "(Space=Reroll, F, E, S, A, T, G, H=Home, 1-5, Shift+1..8 Scouts, Shift+B Board, Shift+N Bench)  •  F9 / Esc saves";
         draw_pill(cr, vp.win_w * 0.5, vp.win_h - 24.0, help, "Sans Bold 9",
                   0x0B1320E8u, 0xF5C542EEu, 0xFEF08AFFu, 14.0, 6.0);
     }

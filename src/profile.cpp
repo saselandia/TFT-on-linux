@@ -89,7 +89,7 @@ TftProfile make_builtin_profile(const std::string& name) {
         p.aspect_hint = "20:9";
         p.bench_y_threshold = 0.68;
         p.points = {
-            {"reroll",       {0.105, 0.900, "D",     "Reroll"}},
+            {"reroll",       {0.105, 0.900, "Space", "Reroll"}},
             {"buy_xp",       {0.105, 0.780, "F",     "Buy XP"}},
             {"shop_toggle",  {0.910, 0.895, "S",     "Shop"}},
             {"shop_lock",    {0.835, 0.735, "A",     "Lock"}},
@@ -99,7 +99,7 @@ TftProfile make_builtin_profile(const std::string& name) {
             {"shop_3",       {0.500, 0.875, "3",     "Shop 3"}},
             {"shop_4",       {0.625, 0.875, "4",     "Shop 4"}},
             {"shop_5",       {0.750, 0.875, "5",     "Shop 5"}},
-            {"home_board",   {0.940, 0.165, "Space", "Home"}},
+            {"home_board",   {0.940, 0.165, "H",     "Home"}},
             {"board_drop",   {0.500, 0.500, "W",     "Board Drop"}},
             {"bench_drop",   {0.500, 0.740, "W",     "Bench Drop"}},
             {"team_planner", {0.805, 0.065, "T",     "Planner"}},
@@ -112,7 +112,7 @@ TftProfile make_builtin_profile(const std::string& name) {
     }
 
     p.points = {
-        {"reroll",       {0.085, 0.905, "D",     "Reroll"}},
+        {"reroll",       {0.085, 0.905, "Space", "Reroll"}},
         {"buy_xp",       {0.085, 0.785, "F",     "Buy XP"}},
         {"shop_toggle",  {0.925, 0.895, "S",     "Shop"}},
         {"shop_lock",    {0.855, 0.735, "A",     "Lock"}},
@@ -122,7 +122,7 @@ TftProfile make_builtin_profile(const std::string& name) {
         {"shop_3",       {0.495, 0.875, "3",     "Shop 3"}},
         {"shop_4",       {0.630, 0.875, "4",     "Shop 4"}},
         {"shop_5",       {0.765, 0.875, "5",     "Shop 5"}},
-        {"home_board",   {0.945, 0.165, "Space", "Home"}},
+        {"home_board",   {0.945, 0.165, "H",     "Home"}},
         {"board_drop",   {0.500, 0.500, "W",     "Board Drop"}},
         {"bench_drop",   {0.500, 0.735, "W",     "Bench Drop"}},
         {"team_planner", {0.820, 0.065, "T",     "Planner"}},

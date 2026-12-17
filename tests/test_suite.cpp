@@ -225,8 +225,8 @@ void test_tft_input_and_gestures() {
     ViewportTransform vp;
     vp.recompute(1920, 1080, 1920, 1080);
 
-    // 1. Reroll [D] -> exact DOWN + UP tap at reroll coords
-    input.on_key(SDLK_d, 0, true, false, vp);
+    // 1. Reroll [Space] -> exact DOWN + UP tap at reroll coords
+    input.on_key(SDLK_SPACE, 0, true, false, vp);
     EXPECT_EQ(sink.touches.size(), 2u);
     EXPECT_EQ(sink.touches[0].action, proto::MotionAction::Down);
     EXPECT_EQ(sink.touches[1].action, proto::MotionAction::Up);
@@ -279,7 +279,7 @@ void test_tft_input_and_gestures() {
     input.on_mouse_button(SDL_BUTTON_RIGHT, true, KMOD_ALT, 600.0, 400.0, vp);
     EXPECT_EQ(sink.back_events, 1);
 
-    // 5. Scouting cycler Q / R and Space Home
+    // 5. Scouting cycler Q / R and H Home
     EXPECT_EQ(input.scout_index(), 0);
     input.on_key(SDLK_r, 0, true, false, vp);
     EXPECT_EQ(input.scout_index(), 1);
@@ -287,14 +287,14 @@ void test_tft_input_and_gestures() {
     EXPECT_EQ(input.scout_index(), 0);
     input.on_key(SDLK_q, 0, true, false, vp); // wrap backward 0 -> 7
     EXPECT_EQ(input.scout_index(), 7);
-    input.on_key(SDLK_SPACE, 0, true, false, vp); // reset home
+    input.on_key(SDLK_h, 0, true, false, vp); // reset home
     EXPECT_EQ(input.scout_index(), 0);
 
     // 6. Typing mode [F12] suppresses game taps and forwards text
     sink.touches.clear();
     input.on_key(SDLK_F12, 0, true, false, vp);
     EXPECT_EQ(input.mode(), InputMode::Typing);
-    input.on_key(SDLK_d, 0, true, false, vp);
+    input.on_key(SDLK_SPACE, 0, true, false, vp);
     EXPECT_EQ(sink.touches.size(), 0u);
     input.on_text_input("gg wp");
     EXPECT_EQ(sink.texts.size(), 1u);
@@ -306,7 +306,7 @@ void test_tft_input_and_gestures() {
     input.on_key(SDLK_F9, 0, true, false, vp);
     EXPECT_EQ(input.mode(), InputMode::Calibrating);
     input.on_mouse_motion(384.0, 864.0, vp); // nx=0.2, ny=0.8
-    input.on_key(SDLK_d, 0, true, false, vp);
+    input.on_key(SDLK_SPACE, 0, true, false, vp);
     EXPECT_NEAR(profile.points["reroll"].x, 0.2, 1e-3);
     EXPECT_NEAR(profile.points["reroll"].y, 0.8, 1e-3);
     EXPECT_TRUE(input.profile_dirty());
@@ -324,7 +324,7 @@ void test_demo_arena_integration() {
     int initial_units = arena.units_count();
 
     // Reroll costs 2g
-    input.on_key(SDLK_d, 0, true, false, vp);
+    input.on_key(SDLK_SPACE, 0, true, false, vp);
     EXPECT_EQ(arena.gold(), initial_gold - 2);
 
     // Buy XP costs 4g
@@ -337,10 +337,10 @@ void test_demo_arena_integration() {
     EXPECT_EQ(arena.units_count(), initial_units - 1);
     EXPECT_EQ(arena.gold(), initial_gold - 6 + 3);
 
-    // Scout opponent 2 via R and return via Space
+    // Scout opponent 2 via R and return via H
     input.on_key(SDLK_r, 0, true, false, vp);
     EXPECT_EQ(arena.active_board(), 1);
-    input.on_key(SDLK_SPACE, 0, true, false, vp);
+    input.on_key(SDLK_h, 0, true, false, vp);
     EXPECT_EQ(arena.active_board(), 0);
 }
 

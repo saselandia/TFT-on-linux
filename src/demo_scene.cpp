@@ -112,7 +112,7 @@ void DemoTftArena::handle_tap(double nx, double ny) {
         if (gold_ >= 2) {
             gold_ -= 2;
             reroll_shop();
-            last_event_ = "Reroll [D] (-2g) — fresh shop rolled!";
+            last_event_ = "Reroll [Space] (-2g) — fresh shop rolled!";
         } else {
             last_event_ = "Not enough gold for Reroll!";
         }
@@ -163,7 +163,7 @@ void DemoTftArena::handle_tap(double nx, double ny) {
         if (std::hypot(profile_.scouts[i].x - nx, profile_.scouts[i].y - ny) <= 0.04) {
             active_board_ = static_cast<int>(i);
             last_event_ = (active_board_ == profile_.home_scout_index)
-                              ? "Centered on YOUR Board [Space]"
+                              ? "Centered on YOUR Board [H]"
                               : ("Scouting Opponent " + profile_.scouts[i].label + " [Q/R]");
             return;
         }
