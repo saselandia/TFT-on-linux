@@ -309,20 +309,39 @@ int AdbClient::get_current_user(const std::string& serial) const {
 int AdbClient::find_display_id_by_name(const std::string& serial, const std::string& name) const {
     auto r = exec_device(serial, {"shell", "dumpsys", "display"});
     if (r.exit_code != 0) return -1;
+
     std::istringstream iss(r.stdout_str);
     std::string line;
-    int last_id = -1;
+    int last_logical_id = -1;
     std::smatch m;
-    const std::regex re_id(R"(mDisplayId=(\d+))");
+
+    // 1. DisplayInfo{"TFT-Linux", displayId 6, ...}
+    const std::regex re_info(R"re(DisplayInfo\{"([^"]+)",\s*displayId\s+(\d+))re");
+    // 2. DisplayViewport{..., displayId=6, uniqueId='virtual:...,TFT-Linux,...'}
+    const std::regex re_vp(R"re(displayId=(\d+),\s*uniqueId='[^']*')re");
+    const std::regex re_mid(R"(^\s*mDisplayId=(\d+)\s*$)");
+
     while (std::getline(iss, line)) {
-        if (std::regex_search(line, m, re_id)) {
-            last_id = std::atoi(m[1].str().c_str());
+        if (std::regex_search(line, m, re_info) && m[1].str() == name) {
+            int id = std::atoi(m[2].str().c_str());
+            if (id > 0) return id;
         }
         if (line.find(name) != std::string::npos) {
-            if (std::regex_search(line, m, std::regex(R"(displayId[= ](\d+))"))) {
-                return std::atoi(m[1].str().c_str());
+            size_t pos = line.find(name);
+            size_t vp_start = line.rfind("DisplayViewport{", pos);
+            if (vp_start != std::string::npos) {
+                std::string sub = line.substr(vp_start, pos - vp_start + name.size() + 16);
+                if (std::regex_search(sub, m, re_vp)) {
+                    int id = std::atoi(m[1].str().c_str());
+                    if (id > 0) return id;
+                }
             }
-            if (last_id > 0) return last_id;
+            if (line.find("mPrimaryDisplayDevice=" + name) != std::string::npos && last_logical_id > 0) {
+                return last_logical_id;
+            }
+        }
+        if (std::regex_match(line, m, re_mid)) {
+            last_logical_id = std::atoi(m[1].str().c_str());
         }
     }
     return -1;

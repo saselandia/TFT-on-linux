@@ -49,7 +49,7 @@ struct AppConfig {
     bool audio_dup = false;
 
     // Device behavior
-    bool screen_off = true;
+    bool screen_off = false;
     bool stay_awake = true;
 
     // Window / UI / Profile

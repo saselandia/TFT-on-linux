@@ -381,41 +381,9 @@ int run_play_session(const AppConfig& cfg) {
 
     // Apply initial device commands
     bool screen_is_off = false;
-    if (cfg.screen_off && !launch.virtual_display) {
+    if (cfg.screen_off) {
         session.send_set_display_power(false);
         screen_is_off = true;
-    } else if (cfg.screen_off && launch.virtual_display) {
-        // Turn physical display off while virtual display keeps rendering TFT!
-        session.send_set_display_power(false);
-        screen_is_off = true;
-    }
-
-    if (cfg.auto_launch_tft && !cfg.package_name.empty()) {
-        int cur_user = adb.get_current_user(dev.serial);
-        if (cur_user > 0) {
-            // Secondary Android/GrapheneOS profile: scrcpy START_APP only queries user 0,
-            // so launch directly via `am start --user <cur_user> --display <vd_id>`.
-            int target_disp = 0;
-            if (launch.virtual_display) {
-                for (int attempt = 0; attempt < 15; ++attempt) {
-                    int vd_id = adb.find_display_id_by_name(dev.serial, "TFT-Linux");
-                    if (vd_id > 0) {
-                        target_disp = vd_id;
-                        break;
-                    }
-                    std::this_thread::sleep_for(std::chrono::milliseconds(80));
-                }
-            }
-            LOGI("app", "Launching %s for user %d on display %d...",
-                 cfg.package_name.c_str(), cur_user, target_disp);
-            if (!adb.launch_app_for_user(dev.serial, cfg.package_name, cur_user, target_disp)) {
-                LOGW("app", "am start failed for user %d; falling back to scrcpy START_APP", cur_user);
-                session.send_start_app(cfg.package_name);
-            }
-        } else {
-            LOGI("app", "Launching %s on device...", cfg.package_name.c_str());
-            session.send_start_app(cfg.package_name);
-        }
     }
 
     // Initialize native Wayland + PipeWire SDL2
@@ -444,6 +412,42 @@ int run_play_session(const AppConfig& cfg) {
     AudioPlayer audio;
     if (launch.audio && session.audio_fd() >= 0) {
         audio.start(session.audio_fd());
+    }
+
+    std::atomic<bool> cancel_launch{false};
+    std::thread launch_thread;
+    if (cfg.auto_launch_tft && !cfg.package_name.empty()) {
+        std::string pkg = cfg.package_name;
+        std::string serial = dev.serial;
+        bool is_virtual = launch.virtual_display;
+        launch_thread = std::thread([&adb, &session, &cancel_launch, pkg, serial, is_virtual]() {
+            int cur_user = adb.get_current_user(serial);
+            if (cur_user > 0) {
+                // Secondary Android/GrapheneOS profile: scrcpy START_APP only queries user 0,
+                // so launch directly via `am start --user <cur_user> --display <vd_id>`.
+                int target_disp = 0;
+                if (is_virtual) {
+                    for (int attempt = 0; attempt < 20 && !cancel_launch.load(); ++attempt) {
+                        int vd_id = adb.find_display_id_by_name(serial, "TFT-Linux");
+                        if (vd_id > 0) {
+                            target_disp = vd_id;
+                            break;
+                        }
+                        std::this_thread::sleep_for(std::chrono::milliseconds(80));
+                    }
+                }
+                if (cancel_launch.load()) return;
+                LOGI("app", "Launching %s for user %d on display %d...",
+                     pkg.c_str(), cur_user, target_disp);
+                if (!adb.launch_app_for_user(serial, pkg, cur_user, target_disp)) {
+                    LOGW("app", "am start failed for user %d; falling back to scrcpy START_APP", cur_user);
+                    if (session.is_running()) session.send_start_app(pkg);
+                }
+            } else {
+                LOGI("app", "Launching %s on device...", pkg.c_str());
+                if (session.is_running()) session.send_start_app(pkg);
+            }
+        });
     }
 
     // Auto-select matching profile if user did not pass --profile
@@ -607,6 +611,10 @@ int run_play_session(const AppConfig& cfg) {
     }
 
     // Restore phone screen power cleanly on exit
+    cancel_launch.store(true);
+    if (launch_thread.joinable()) {
+        launch_thread.join();
+    }
     if (screen_is_off) {
         session.send_set_display_power(true);
     }
