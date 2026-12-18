@@ -128,6 +128,7 @@ bool ScrcpyServerSession::start(const ServerLaunchOptions& opts, std::string* er
     if (opts.virtual_display) {
         cmd.push_back("new_display=" + opts.virtual_spec);
         cmd.push_back("vd_name=TFT-Linux");
+        cmd.push_back("vd_system_decorations=false");
         cmd.push_back("keep_active=true");
         if (opts.flex_display) {
             cmd.push_back("flex_display=true");

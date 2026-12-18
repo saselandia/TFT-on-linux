@@ -371,6 +371,11 @@ bool AdbClient::launch_app_for_user(const std::string& serial, const std::string
     if (display_id >= 0) {
         args.push_back("--display");
         args.push_back(std::to_string(display_id));
+        if (display_id > 0) {
+            // Force WINDOWING_MODE_FULLSCREEN (1) so Android Desktop Mode never wraps TFT in a freeform window
+            args.push_back("--windowingMode");
+            args.push_back("1");
+        }
     }
     if (!component.empty()) {
         args.push_back("-n");
