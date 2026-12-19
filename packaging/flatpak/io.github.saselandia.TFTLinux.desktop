@@ -1,0 +1,23 @@
+[Desktop Entry]
+Type=Application
+Name=TFTLinux
+GenericName=Teamfight Tactics Desktop Client
+Comment=Play Teamfight Tactics on Linux from your Android phone with PC hotkeys
+Comment[es]=Juega a Teamfight Tactics en Linux desde tu móvil Android con atajos de PC
+Exec=tft-linux play
+Icon=io.github.saselandia.TFTLinux
+Terminal=false
+Categories=Game;StrategyGame;
+Keywords=TFT;Teamfight Tactics;scrcpy;Android;
+StartupWMClass=TFTLinux
+Actions=fullscreen1440;demo;
+
+[Desktop Action fullscreen1440]
+Name=Play 1440p fullscreen
+Name[es]=Jugar a 1440p en pantalla completa
+Exec=tft-linux play --1440p --fullscreen
+
+[Desktop Action demo]
+Name=Demo (no phone)
+Name[es]=Demo (sin móvil)
+Exec=tft-linux demo

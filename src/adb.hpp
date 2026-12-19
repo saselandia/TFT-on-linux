@@ -27,6 +27,8 @@ CmdResult run_process(const std::vector<std::string>& args);
 std::string xdg_data_dir();
 std::string xdg_config_dir();
 std::string runtime_dir();
+// Install-time data dir of this build (e.g. /usr/share or /app/share in the Flatpak)
+std::string system_data_dir();
 
 // Discovery
 std::string find_adb_executable(const std::string& override_path = {});

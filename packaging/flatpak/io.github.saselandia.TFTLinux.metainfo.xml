@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.saselandia.TFTLinux</id>
+  <name>TFTLinux</name>
+  <summary>Play TFT on Linux from your Android phone with PC hotkeys</summary>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>MIT</project_license>
+  <developer id="io.github.saselandia">
+    <name>saselandia</name>
+  </developer>
+  <description>
+    <p>
+      Native Linux client that streams Teamfight Tactics from a real Android phone
+      over the scrcpy v5.1 protocol, with PC-style hotkeys (reroll, XP, sell under
+      cursor, bench/board swap, scouting), a live calibrator and a meta overlay.
+    </p>
+    <p>Includes adb and scrcpy-server: just plug in the phone with USB debugging enabled.</p>
+  </description>
+  <launchable type="desktop-id">io.github.saselandia.TFTLinux.desktop</launchable>
+  <url type="homepage">https://github.com/saselandia/TFT-on-linux</url>
+  <content_rating type="oars-1.1"/>
+  <releases>
+    <release version="1.0.0" date="2026-12-19"/>
+  </releases>
+</component>

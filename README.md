@@ -29,6 +29,33 @@ Consulta el análisis técnico completo en [docs/RESEARCH.md](docs/RESEARCH.md) 
 
 ---
 
+## Instalar con Flatpak (cualquier distro, lo más fácil)
+
+El Flatpak trae todo dentro: `adb` y `scrcpy-server v5.1` oficiales, FFmpeg con H.264/H.265 (VAAPI) y Tesseract con español/inglés para el overlay. No hace falta compilar ni ejecutar `setup`.
+
+1. Descarga `tft-linux.flatpak` de la página de [Releases](https://github.com/saselandia/TFT-on-linux/releases) (o del artefacto de la última ejecución de *Actions → Flatpak*).
+2. Instálalo (la primera vez descarga el runtime `org.freedesktop.Platform 25.08` de Flathub):
+   ```bash
+   flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+   flatpak install --user ./tft-linux.flatpak
+   ```
+3. Si el móvil no aparece por USB, instala las reglas udev que vienen dentro:
+   ```bash
+   flatpak run --command=cat io.github.saselandia.TFTLinux /app/share/tft-linux/51-android-tft.rules \
+     | sudo tee /etc/udev/rules.d/51-android-tft.rules
+   sudo udevadm control --reload-rules && sudo udevadm trigger
+   ```
+4. Ábrelo desde el menú de aplicaciones (*TFTLinux*) o desde la terminal:
+   ```bash
+   flatpak run io.github.saselandia.TFTLinux doctor
+   flatpak run io.github.saselandia.TFTLinux play --1440p --fullscreen
+   ```
+   Para escribir solo `tft-linux`: `alias tft-linux='flatpak run io.github.saselandia.TFTLinux'`.
+
+Para construirlo tú mismo: ver la cabecera de [`packaging/flatpak/io.github.saselandia.TFTLinux.yml`](packaging/flatpak/io.github.saselandia.TFTLinux.yml).
+
+---
+
 ## Instalación rápida (Gentoo / Hyprland / Linux)
 
 ### 1. Compilar

@@ -240,6 +240,12 @@ int run_doctor(const AppConfig& cfg) {
                     fs::exists("/lib/udev/rules.d/51-android.rules", ec);
     if (has_udev) {
         print_check("OK", "\033[32m", "Android udev rules", "Installed");
+    } else if (const char* fp = std::getenv("FLATPAK_ID"); fp && *fp) {
+        // The sandbox can't see the host's /etc, so we can't tell; explain how to install them
+        print_check("INFO", "\033[36m", "Android udev rules",
+                    std::string("If the phone isn't listed, run on the host: flatpak run --command=cat ") + fp +
+                    " " + system_data_dir() + "/tft-linux/51-android-tft.rules"
+                    " | sudo tee /etc/udev/rules.d/51-android-tft.rules && sudo udevadm control --reload-rules");
     } else {
         print_check("INFO", "\033[36m", "Android udev rules",
                     "Optional: copy packaging/51-android-tft.rules to /etc/udev/rules.d/ if phone isn't listed");
