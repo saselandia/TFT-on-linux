@@ -62,3 +62,7 @@ Imprime lo que lee el OCR en cada carta y guarda `annotated.png` y los recortes 
 ## Siguiente (Fase 2)
 
 Oro, nivel, ronda y rasgos por OCR; seguimiento de banquillo y tablero (compras con `1–5`, ventas con `E`) para marcar parejas, 2★ y 3★.
+
+## Tamaño de la interfaz de TFT
+
+La densidad de la pantalla virtual decide lo grande que se ve la interfaz de TFT (tienda, botones). Con `--dpi` se reduce, por ejemplo `tft-linux play --1440p --dpi 240` (por defecto son 320). Si la cambias, vuelve a calibrar los botones con `F9` y los recortes del OCR, porque la tienda cambia de posición y de tamaño. Lo más cómodo es guardar un perfil aparte para cada densidad.

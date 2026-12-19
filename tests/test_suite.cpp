@@ -172,6 +172,12 @@ void test_cli_parser() {
     EXPECT_EQ(r.config.hwdec, std::string("cuda"));
     EXPECT_TRUE(r.config.audio_dup);
     EXPECT_TRUE(!r.config.screen_off);
+    {
+        const char* argv_dpi[] = {"tft-linux", "play", "--dpi", "240", "--1440p"};
+        auto r = parse_cli(5, const_cast<char**>(argv_dpi));
+        EXPECT_TRUE(r.ok);
+        EXPECT_EQ(r.config.virtual_spec, std::string("2560x1440/240"));
+    }
 }
 
 void test_viewport_and_profile_json() {

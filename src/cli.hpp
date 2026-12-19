@@ -31,6 +31,7 @@ struct AppConfig {
     // Display mode
     bool virtual_display = true;
     std::string virtual_spec = "1920x1080/240"; // WIDTHxHEIGHT/DPI
+    int virtual_dpi = 0; // --dpi: overrides the density in virtual_spec (lower = smaller TFT UI)
     bool flex_display = false;
     bool auto_launch_tft = true;
     std::string package_name = "com.riotgames.league.teamfighttactics";

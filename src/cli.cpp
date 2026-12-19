@@ -56,6 +56,8 @@ void print_usage(const char* prog) {
         "  --virtual SPEC      Virtual display WxH/DPI (default: 1920x1080/240)\n"
         "  --1440p             Shortcut for --virtual 2560x1440/320\n"
         "  --1080p             Shortcut for --virtual 1920x1080/240\n"
+        "  --dpi N             Virtual display density (lower = smaller TFT UI/shop),\n"
+        "                      e.g. --1440p --dpi 240 (default 320 for 1440p)\n"
         "  --flex              Enable resizable virtual display (scrcpy flex_display)\n"
         "  --mirror            Mirror physical phone screen instead of virtual display\n"
         "  --pbe               Launch TFT PBE package instead of live TFT\n"
@@ -184,6 +186,16 @@ CliParseResult parse_cli(int argc, char** argv) {
         } else if (arg == "--1080p") {
             cfg.virtual_display = true;
             cfg.virtual_spec = "1920x1080/240";
+        } else if (arg == "--dpi") {
+            std::string v = need_arg(arg);
+            if (!res.ok) break;
+            int d = std::atoi(v.c_str());
+            if (d < 120 || d > 640) {
+                res.ok = false;
+                res.error = "Invalid --dpi (120..640): " + v;
+            } else {
+                cfg.virtual_dpi = d;
+            }
         } else if (arg == "--flex") {
             cfg.virtual_display = true;
             cfg.flex_display = true;
@@ -309,6 +321,10 @@ CliParseResult parse_cli(int argc, char** argv) {
         }
     }
 
+    if (res.ok && cfg.virtual_dpi > 0) {
+        std::string size = cfg.virtual_spec.substr(0, cfg.virtual_spec.find('/'));
+        cfg.virtual_spec = size + "/" + std::to_string(cfg.virtual_dpi);
+    }
     return res;
 }
 
