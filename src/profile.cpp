@@ -89,7 +89,7 @@ TftProfile make_builtin_profile(const std::string& name) {
         p.aspect_hint = "20:9";
         p.bench_y_threshold = 0.68;
         p.points = {
-            {"reroll",       {0.105, 0.900, "Space", "Reroll"}},
+            {"reroll",       {0.105, 0.900, "D",     "Reroll"}},
             {"buy_xp",       {0.105, 0.780, "F",     "Buy XP"}},
             {"shop_toggle",  {0.910, 0.895, "S",     "Shop"}},
             {"shop_lock",    {0.835, 0.735, "A",     "Lock"}},
@@ -99,7 +99,7 @@ TftProfile make_builtin_profile(const std::string& name) {
             {"shop_3",       {0.500, 0.875, "3",     "Shop 3"}},
             {"shop_4",       {0.625, 0.875, "4",     "Shop 4"}},
             {"shop_5",       {0.750, 0.875, "5",     "Shop 5"}},
-            {"home_board",   {0.940, 0.165, "H",     "Home"}},
+            {"home_board",   {0.940, 0.165, "Space", "Home"}},
             {"board_drop",   {0.500, 0.500, "W",     "Board Drop"}},
             {"bench_drop",   {0.500, 0.740, "W",     "Bench Drop"}},
             {"team_planner", {0.805, 0.065, "T",     "Planner"}},
@@ -112,7 +112,7 @@ TftProfile make_builtin_profile(const std::string& name) {
     }
 
     p.points = {
-        {"reroll",       {0.085, 0.905, "Space", "Reroll"}},
+        {"reroll",       {0.085, 0.905, "D",     "Reroll"}},
         {"buy_xp",       {0.085, 0.785, "F",     "Buy XP"}},
         {"shop_toggle",  {0.925, 0.895, "S",     "Shop"}},
         {"shop_lock",    {0.855, 0.735, "A",     "Lock"}},
@@ -122,7 +122,7 @@ TftProfile make_builtin_profile(const std::string& name) {
         {"shop_3",       {0.495, 0.875, "3",     "Shop 3"}},
         {"shop_4",       {0.630, 0.875, "4",     "Shop 4"}},
         {"shop_5",       {0.765, 0.875, "5",     "Shop 5"}},
-        {"home_board",   {0.945, 0.165, "H",     "Home"}},
+        {"home_board",   {0.945, 0.165, "Space", "Home"}},
         {"board_drop",   {0.500, 0.500, "W",     "Board Drop"}},
         {"bench_drop",   {0.500, 0.735, "W",     "Bench Drop"}},
         {"team_planner", {0.820, 0.065, "T",     "Planner"}},
@@ -371,8 +371,22 @@ std::string serialize_profile_json(const TftProfile& p) {
         if (i + 1 < p.scouts.size()) oss << ",";
         oss << "\n";
     }
-    oss << "  ]\n";
-    oss << "}\n";
+    oss << "  ]";
+    if (!p.regions.empty()) {
+        oss << ",\n  \"regions\": {\n";
+        size_t ridx = 0;
+        for (const auto& [id, r] : p.regions) {
+            oss << "    \"" << json_escape(id) << "\": { "
+                << "\"x\": " << std::clamp(r.x, 0.0, 1.0) << ", "
+                << "\"y\": " << std::clamp(r.y, 0.0, 1.0) << ", "
+                << "\"w\": " << std::clamp(r.w, 0.0, 1.0) << ", "
+                << "\"h\": " << std::clamp(r.h, 0.0, 1.0) << " }";
+            if (++ridx < p.regions.size()) oss << ",";
+            oss << "\n";
+        }
+        oss << "  }";
+    }
+    oss << "\n}\n";
     return oss.str();
 }
 
@@ -465,7 +479,56 @@ bool parse_profile_json(const std::string& json_text, TftProfile& out, std::stri
             }
         }
     }
+
+    if (auto it = root.obj.find("regions"); it != root.obj.end() && it->second.type == JsonValue::Type::Object) {
+        for (const auto& [id, val] : it->second.obj) {
+            if (val.type != JsonValue::Type::Object) continue;
+            NormRect r;
+            auto num = [&](const char* k, double& dst) {
+                if (auto f = val.obj.find(k); f != val.obj.end() && f->second.type == JsonValue::Type::Number) {
+                    dst = std::clamp(f->second.num, 0.0, 1.0);
+                }
+            };
+            num("x", r.x);
+            num("y", r.y);
+            num("w", r.w);
+            num("h", r.h);
+            if (r.valid()) out.regions[id] = r;
+        }
+    }
     return true;
+}
+
+namespace {
+
+NormRect region_or_default(const TftProfile& p, const std::string& id, int slot,
+                           double w, double h, double dy) {
+    if (auto it = p.regions.find(id); it != p.regions.end() && it->second.valid()) {
+        return it->second;
+    }
+    double cx = 0.225 + 0.135 * slot;
+    double cy = 0.875;
+    if (const auto* pt = p.find_point("shop_" + std::to_string(slot + 1))) {
+        cx = pt->x;
+        cy = pt->y;
+    }
+    NormRect r;
+    r.w = w;
+    r.h = h;
+    r.x = std::clamp(cx - w * 0.5, 0.0, 1.0 - w);
+    r.y = std::clamp(cy + dy - h * 0.5, 0.0, 1.0 - h);
+    return r;
+}
+
+} // namespace
+
+NormRect shop_card_rect(const TftProfile& profile, int slot) {
+    return region_or_default(profile, "shop_card_" + std::to_string(slot + 1), slot, 0.125, 0.165, 0.0);
+}
+
+NormRect shop_name_rect(const TftProfile& profile, int slot) {
+    // Name banner sits on the lower strip of the card (PC/mobile TFT layout)
+    return region_or_default(profile, "shop_name_" + std::to_string(slot + 1), slot, 0.115, 0.038, 0.058);
 }
 
 std::string user_profiles_dir() {

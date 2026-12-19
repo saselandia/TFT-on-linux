@@ -357,13 +357,14 @@ bool TftInputEngine::handle_calibration_key(SDL_Keycode key, uint16_t mod) {
     }
 
     switch (key) {
-        case SDLK_SPACE: snap_point("reroll"); return true;
+        case SDLK_d:     snap_point("reroll"); return true;
         case SDLK_f:     snap_point("buy_xp"); return true;
         case SDLK_e:     snap_point("sell_zone"); return true;
         case SDLK_s:     snap_point("shop_toggle"); return true;
         case SDLK_a:     snap_point("shop_lock"); return true;
         case SDLK_t:     snap_point("team_planner"); return true;
         case SDLK_g:     snap_point("extra_action"); return true;
+        case SDLK_SPACE:
         case SDLK_h:     snap_point("home_board"); return true;
         case SDLK_1:     snap_point("shop_1"); return true;
         case SDLK_2:     snap_point("shop_2"); return true;
@@ -386,7 +387,11 @@ SystemCommand TftInputEngine::on_key(SDL_Keycode key, uint16_t mod, bool down, b
         if (ctrl && key == SDLK_r) { sys.reload_profile = true; return sys; }
         if (key == SDLK_F1) { sys.toggle_hud = true; return sys; }
         if (key == SDLK_F2) { sys.toggle_status_bar = true; return sys; }
+        if (key == SDLK_F3) { sys.toggle_meta_panel = true; return sys; }
         if (key == SDLK_F5) { sys.toggle_screen_power = true; return sys; }
+        if (key == SDLK_F6) { sys.prev_comp = true; return sys; }
+        if (key == SDLK_F7) { sys.next_comp = true; return sys; }
+        if (key == SDLK_F10) { sys.capture_frame = true; return sys; }
         if (key == SDLK_F8) {
             profile_.right_click_moves_tactician = !profile_.right_click_moves_tactician;
             profile_dirty_ = true;
@@ -442,7 +447,7 @@ SystemCommand TftInputEngine::on_key(SDL_Keycode key, uint16_t mod, bool down, b
     }
 
     switch (key) {
-        case SDLK_SPACE: trigger_named_tap("reroll", vp, "SPACE"); break;
+        case SDLK_d:     trigger_named_tap("reroll", vp, "D"); break;
         case SDLK_f:     trigger_named_tap("buy_xp", vp, "F"); break;
         case SDLK_1:     trigger_named_tap("shop_1", vp, "1"); break;
         case SDLK_2:     trigger_named_tap("shop_2", vp, "2"); break;
@@ -458,7 +463,15 @@ SystemCommand TftInputEngine::on_key(SDL_Keycode key, uint16_t mod, bool down, b
         case SDLK_w:     trigger_deploy_or_bench_under_cursor(vp); break;
         case SDLK_q:     trigger_scout_step(-1, vp); break;
         case SDLK_r:     trigger_scout_step(+1, vp); break;
+        case SDLK_SPACE:
         case SDLK_h:     trigger_home_board(vp); break;
+        default: break;
+    }
+    switch (key) {
+        case SDLK_d: case SDLK_1: case SDLK_2: case SDLK_3: case SDLK_4: case SDLK_5:
+        case SDLK_s: case SDLK_TAB: case SDLK_a:
+            sys.shop_changed = true;
+            break;
         default: break;
     }
     return sys;

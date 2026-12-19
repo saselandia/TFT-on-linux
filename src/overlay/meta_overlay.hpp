@@ -1,0 +1,75 @@
+#pragma once
+
+#include "meta/comps.hpp"
+#include "meta/set_data.hpp"
+#include "profile.hpp"
+#include "video_decoder.hpp"
+#include "vision/shop_reader.hpp"
+
+#include <cairo/cairo.h>
+
+#include <map>
+#include <string>
+#include <vector>
+
+namespace tft {
+
+class TftInputEngine;
+struct SystemCommand;
+
+// Everything the HUD needs to draw the OP.GG-style layer for one frame
+struct MetaOverlayModel {
+    const SetData* set = nullptr;
+    const std::vector<Comp>* comps = nullptr;
+    int comp_index = 0;
+    bool panel_visible = false;
+    bool highlight_shop = true;
+    bool reader_active = false;
+    ShopSnapshot shop;
+    std::string data_status;
+
+    const Comp* active_comp() const;
+    bool wants_drawing() const;
+};
+
+// Lazily loaded CommunityDragon PNG icons (relative to meta_data_dir()); failures are cached too
+class IconCache {
+public:
+    IconCache() = default;
+    ~IconCache();
+    IconCache(const IconCache&) = delete;
+    IconCache& operator=(const IconCache&) = delete;
+    cairo_surface_t* get(const std::string& rel_path);
+    void clear();
+
+private:
+    std::map<std::string, cairo_surface_t*> cache_;
+};
+
+// Draws shop card borders (comp targets / carries) and the F3 side panel
+void draw_meta_overlay(cairo_t* cr, const ViewportTransform& vp, const TftProfile& profile,
+                       const MetaOverlayModel& model, IconCache& icons);
+
+// Owns set data, comps and the live ShopReader; shared by `play` and `demo` loops
+class MetaOverlayController {
+public:
+    // Loads set.json + comps and starts the OCR worker. Returns a toast-worthy status line.
+    std::string init(bool enabled, const std::string& ocr_langs);
+    void shutdown();
+
+    void feed(const DecodedFrame& frame, const TftProfile& profile);
+    // Handles F3 / F6 / F7 / F10 and shop-change hints coming from TftInputEngine
+    void handle(const SystemCommand& cmd, const DecodedFrame& last_frame, TftInputEngine& input);
+
+    const MetaOverlayModel& model();
+    const SetData& set() const { return set_; }
+
+private:
+    bool enabled_ = false;
+    SetData set_;
+    std::vector<Comp> comps_;
+    ShopReader reader_;
+    MetaOverlayModel model_;
+};
+
+} // namespace tft

@@ -1,0 +1,47 @@
+{
+  "_comment": "Plantillas de EJEMPLO para el Set 17 (no son una tier list ni datos de meta). Copia este archivo a ~/.config/tft-linux/comps/ y edítalo con tus composiciones. Los nombres pueden ir en español, inglés o apiName.",
+  "comps": [
+    {
+      "name": "Estrella oscura + Francotiradores (ejemplo)",
+      "tier": "Ej",
+      "set": "TFTSet17",
+      "notes": "Plantilla de ejemplo: juega Estrella oscura desde el principio y sube a nivel 8 para Jhin. Edita este texto con tu plan de juego.",
+      "early": ["Cho'Gath", "Lissandra", "Ezreal"],
+      "units": [
+        { "name": "Jhin", "carry": true, "items": ["Filo infinito", "Últimas palabras", "Mano de la justicia"], "position": "Esquina trasera" },
+        { "name": "Kai'Sa", "carry": true, "items": ["Hoja de furia de Guinsoo", "Verdugo de gigantes"], "position": "Fila trasera, lado opuesto a Jhin" },
+        { "name": "Xayah", "position": "Fila trasera" },
+        { "name": "Samira" },
+        { "name": "Karma" },
+        { "name": "Mordekaiser", "items": ["Chaleco de zarzas", "Armadura de Warmog"], "position": "Primera fila, centro" },
+        { "name": "Cho'Gath", "position": "Primera fila" },
+        { "name": "Lissandra" }
+      ],
+      "traits": [
+        { "name": "Estrella oscura", "count": 6 },
+        { "name": "Francotirador", "count": 3 },
+        { "name": "Pícaro", "count": 2 }
+      ]
+    },
+    {
+      "name": "Meeple vertical (ejemplo)",
+      "tier": "Ej",
+      "set": "TFTSet17",
+      "notes": "Plantilla de ejemplo para mostrar el formato con un rasgo vertical.",
+      "units": [
+        { "name": "Bardo", "carry": true, "items": ["Lanza de Shojin", "Sombrero mortal de Rabadon", "Guantelete enjoyado"], "position": "Fila trasera" },
+        { "name": "Corki", "carry": true, "items": ["Filo infinito", "Mangual del guerrero"] },
+        { "name": "Rammus", "items": ["Promesa del protector", "Chaleco de zarzas"], "position": "Primera fila" },
+        { "name": "Fizz" },
+        { "name": "Gnar" },
+        { "name": "Meepsie" },
+        { "name": "Poppy", "position": "Primera fila" },
+        { "name": "Veigar" }
+      ],
+      "traits": [
+        { "name": "Meeple", "count": 7 },
+        { "name": "Bastión", "count": 2 }
+      ]
+    }
+  ]
+}

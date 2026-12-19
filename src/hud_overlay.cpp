@@ -105,6 +105,7 @@ void HudOverlay::destroy() {
     }
     tex_w_ = tex_h_ = 0;
     pixels_.clear();
+    icons_.clear();
 }
 
 bool HudOverlay::ensure_surface(SDL_Renderer* renderer, int w, int h) {
@@ -129,7 +130,8 @@ void HudOverlay::render(
 ) {
     bool calibrating = (input.mode() == InputMode::Calibrating);
     bool has_effects = !input.effects().empty() || !input.toasts().empty();
-    if (!state.show_hud && !state.show_status_bar && !calibrating && !has_effects) {
+    bool has_meta = state.meta && state.meta->wants_drawing();
+    if (!state.show_hud && !state.show_status_bar && !calibrating && !has_effects && !has_meta) {
         return;
     }
 
@@ -300,6 +302,30 @@ void HudOverlay::render(
         }
     }
 
+    // 3b. OP.GG-style meta layer: comp borders on shop cards + F3 side panel
+    if (has_meta && !calibrating) {
+        draw_meta_overlay(cr, vp, profile, *state.meta, icons_);
+    }
+
+    // 3c. Calibrator: show vision crop regions (card = gold, OCR name strip = blue)
+    if (calibrating) {
+        for (int i = 0; i < 5; ++i) {
+            for (int k = 0; k < 2; ++k) {
+                NormRect r = (k == 0) ? shop_card_rect(profile, i) : shop_name_rect(profile, i);
+                double x0, y0, x1, y1;
+                vp.norm_to_window(r.x, r.y, x0, y0);
+                vp.norm_to_window(r.x + r.w, r.y + r.h, x1, y1);
+                double dashes[] = {6.0, 4.0};
+                cairo_set_dash(cr, dashes, 2, 0.0);
+                set_rgba(cr, k == 0 ? 0xF5C54299u : 0x38BDF8CCu);
+                cairo_set_line_width(cr, 1.4);
+                cairo_rectangle(cr, x0, y0, x1 - x0, y1 - y0);
+                cairo_stroke(cr);
+                cairo_set_dash(cr, nullptr, 0, 0.0);
+            }
+        }
+    }
+
     // 4. Compact Top Hextech Status Bar
     if (state.show_status_bar || calibrating) {
         const char* mode_text = "TFT MODE";
@@ -314,7 +340,7 @@ void HudOverlay::render(
 
         char info_buf[256];
         std::snprintf(info_buf, sizeof(info_buf),
-                      "%s  │  %dx%d  │  %s (%s)  │  %.0f FPS  │  Audio:%s  │  RMB:%s  │  F1 HUD  F9 Calib  F12 Chat",
+                      "%s  │  %dx%d  │  %s (%s)  │  %.0f FPS  │  Audio:%s  │  RMB:%s  │  F1 HUD  F3 Meta  F9 Calib  F12 Chat",
                       state.device_label.c_str(),
                       vp.frame_w, vp.frame_h,
                       state.is_demo ? "DEMO" : state.video.codec_name.c_str(),
@@ -349,7 +375,7 @@ void HudOverlay::render(
     if (calibrating) {
         std::string help =
             "CALIBRATION: Drag any handle OR hover over a TFT button & press its key "
-            "(Space=Reroll, F, E, S, A, T, G, H=Home, 1-5, Shift+1..8 Scouts, Shift+B Board, Shift+N Bench)  •  F9 / Esc saves";
+            "(D=Reroll, F, E, S, A, T, G, Space/H=Home, 1-5, Shift+1..8 Scouts, Shift+B Board, Shift+N Bench)  •  F9 / Esc saves";
         draw_pill(cr, vp.win_w * 0.5, vp.win_h - 24.0, help, "Sans Bold 9",
                   0x0B1320E8u, 0xF5C542EEu, 0xFEF08AFFu, 14.0, 6.0);
     }

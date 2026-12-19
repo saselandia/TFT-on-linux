@@ -1,0 +1,33 @@
+#pragma once
+
+#include "vision/gray_image.hpp"
+
+#include <memory>
+#include <string>
+
+namespace tft {
+
+// Thin RAII wrapper around tesseract::TessBaseAPI configured for single-line
+// champion names (PSM 7, LSTM engine). Not thread-safe: use one instance per thread.
+class OcrEngine {
+public:
+    OcrEngine();
+    ~OcrEngine();
+    OcrEngine(const OcrEngine&) = delete;
+    OcrEngine& operator=(const OcrEngine&) = delete;
+
+    static bool compiled_in();
+
+    // langs: "spa+eng" by default (TFT client in es_ES). datapath empty = TESSDATA_PREFIX / system default.
+    bool init(const std::string& langs = "spa+eng", const std::string& datapath = {}, std::string* err = nullptr);
+    bool ready() const;
+
+    // Expects an image already passed through prepare_for_ocr(). Returns trimmed UTF-8 text.
+    std::string read_line(const GrayImage& img, int* confidence = nullptr);
+
+private:
+    struct Impl;
+    std::unique_ptr<Impl> impl_;
+};
+
+} // namespace tft

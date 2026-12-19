@@ -45,6 +45,12 @@ struct SystemCommand {
     bool toggle_screen_power = false;
     bool reload_profile = false;
     bool save_profile = false;
+    // Meta overlay
+    bool toggle_meta_panel = false; // F3
+    bool next_comp = false;         // F7
+    bool prev_comp = false;         // F6
+    bool capture_frame = false;     // F10: dump raw decoded frame to PNG (OCR calibration)
+    bool shop_changed = false;      // reroll / buy / shop toggle / lock: rescan shop
 };
 
 class TftInputEngine {

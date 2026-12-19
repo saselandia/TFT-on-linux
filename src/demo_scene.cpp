@@ -91,9 +91,20 @@ void DemoTftArena::update_profile_ref(const TftProfile& profile) {
     profile_ = profile;
 }
 
+void DemoTftArena::set_champion_pool(const std::vector<std::pair<std::string, int>>& pool) {
+    std::lock_guard<std::mutex> lk(mu_);
+    pool_ = pool;
+    reroll_shop();
+}
+
 void DemoTftArena::reroll_shop() {
     shop_.clear();
     for (int i = 0; i < 5; ++i) {
+        if (!pool_.empty()) {
+            const auto& c = pool_[static_cast<size_t>(reroll_seed_ * 7 + i * 13) % pool_.size()];
+            shop_.push_back({c.first, c.second, false});
+            continue;
+        }
         const auto& c = kChamps[(reroll_seed_ * 7 + i * 3) % kChamps.size()];
         shop_.push_back({c.name, c.cost, false});
     }
@@ -112,7 +123,7 @@ void DemoTftArena::handle_tap(double nx, double ny) {
         if (gold_ >= 2) {
             gold_ -= 2;
             reroll_shop();
-            last_event_ = "Reroll [Space] (-2g) — fresh shop rolled!";
+            last_event_ = "Reroll [D] (-2g) — fresh shop rolled!";
         } else {
             last_event_ = "Not enough gold for Reroll!";
         }
@@ -281,6 +292,12 @@ bool DemoTftArena::send_resize_display(uint16_t, uint16_t) { return true; }
 int DemoTftArena::gold() const { std::lock_guard<std::mutex> lk(mu_); return gold_; }
 int DemoTftArena::level() const { std::lock_guard<std::mutex> lk(mu_); return level_; }
 int DemoTftArena::active_board() const { std::lock_guard<std::mutex> lk(mu_); return active_board_; }
+std::vector<std::string> DemoTftArena::shop_names() const {
+    std::lock_guard<std::mutex> lk(mu_);
+    std::vector<std::string> out;
+    for (const auto& c : shop_) out.push_back(c.bought ? std::string{} : c.name);
+    return out;
+}
 int DemoTftArena::units_count() const { std::lock_guard<std::mutex> lk(mu_); return static_cast<int>(units_.size()); }
 
 void DemoTftArena::render_frame(DecodedFrame& out, double dt_sec) {
@@ -425,11 +442,12 @@ void DemoTftArena::render_frame(DecodedFrame& out, double dt_sec) {
     // 5 Shop Cards
     if (shop_open_) {
         for (int i = 0; i < 5 && i < static_cast<int>(shop_.size()); ++i) {
-            const auto* pt = profile_.find_point("shop_" + std::to_string(i + 1));
-            if (!pt) continue;
-            double cx = pt->x * W;
-            double cy = pt->y * H;
-            double cw = 225.0, ch = 152.0;
+            // Same geometry as the default vision regions (shop_card_N / shop_name_N)
+            NormRect cr_card = shop_card_rect(profile_, i);
+            NormRect cr_name = shop_name_rect(profile_, i);
+            double cw = cr_card.w * W, ch = cr_card.h * H;
+            double cx = (cr_card.x + cr_card.w * 0.5) * W;
+            double cy = (cr_card.y + cr_card.h * 0.5) * H;
             const auto& card = shop_[i];
             double r, g, b;
             cost_color(card.cost, r, g, b);
@@ -448,8 +466,13 @@ void DemoTftArena::render_frame(DecodedFrame& out, double dt_sec) {
                 cairo_set_source_rgba(cr, r, g, b, 0.92);
                 cairo_set_line_width(cr, 2.5);
                 cairo_stroke(cr);
-                draw_label(cr, cx, cy - 16.0, card.name, "Sans Bold 16", 0.98, 0.98, 1.0);
-                draw_label(cr, cx, cy + 16.0, std::to_string(card.cost) + " Gold", "Sans Bold 12", r, g, b);
+                // Dark name banner at the bottom, like the real TFT shop card
+                double ny = (cr_name.y + cr_name.h * 0.5) * H;
+                cairo_rectangle(cr, cx - cw * 0.5 + 3, ny - cr_name.h * H * 0.5, cw - 6, cr_name.h * H);
+                cairo_set_source_rgba(cr, 0.03, 0.04, 0.07, 0.95);
+                cairo_fill(cr);
+                draw_label(cr, cx, ny, card.name, "Sans Bold 17", 0.98, 0.98, 1.0);
+                draw_label(cr, cx, cy - ch * 0.22, std::to_string(card.cost) + " Gold", "Sans Bold 13", r, g, b);
             }
         }
     }

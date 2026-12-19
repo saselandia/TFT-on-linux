@@ -1,0 +1,2 @@
+option('ocr', type: 'feature', value: 'auto',
+       description: 'Live shop reader using Tesseract OCR (tesseract + lept)')

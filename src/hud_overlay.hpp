@@ -1,5 +1,6 @@
 #pragma once
 
+#include "overlay/meta_overlay.hpp"
 #include "profile.hpp"
 #include "tft_input.hpp"
 #include "video_decoder.hpp"
@@ -17,6 +18,7 @@ struct HudRenderState {
     bool screen_off = true;
     std::string device_label;
     VideoStats video;
+    const MetaOverlayModel* meta = nullptr; // OP.GG-style layer (shop borders + F3 panel)
 };
 
 class HudOverlay {
@@ -45,6 +47,7 @@ private:
     int tex_w_ = 0;
     int tex_h_ = 0;
     std::vector<uint8_t> pixels_;
+    IconCache icons_;
 };
 
 } // namespace tft

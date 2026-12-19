@@ -15,6 +15,15 @@ struct ControlPoint {
     std::string label;
 };
 
+// Normalized rectangle in frame space ([0,1] on both axes)
+struct NormRect {
+    double x = 0.0;
+    double y = 0.0;
+    double w = 0.0;
+    double h = 0.0;
+    bool valid() const { return w > 0.0 && h > 0.0; }
+};
+
 struct ScoutSlot {
     double x = 0.945;
     double y = 0.2;
@@ -36,6 +45,10 @@ struct TftProfile {
 
     std::map<std::string, ControlPoint> points;
     std::vector<ScoutSlot> scouts;
+
+    // Optional vision crop regions (e.g. "shop_card_1", "shop_name_1").
+    // Missing entries are derived from the matching shop_N tap point.
+    std::map<std::string, NormRect> regions;
 
     const ControlPoint* find_point(const std::string& id) const;
     ControlPoint* find_point_mut(const std::string& id);
@@ -61,6 +74,10 @@ struct ViewportTransform {
     void norm_to_window(double nx, double ny, double& wx, double& wy) const;
     void norm_to_frame(double nx, double ny, int32_t& fx, int32_t& fy) const;
 };
+
+// Vision regions for shop slot `slot` (0..4): explicit profile region or default derived from shop_N
+NormRect shop_card_rect(const TftProfile& profile, int slot);
+NormRect shop_name_rect(const TftProfile& profile, int slot);
 
 // Built-in default presets
 TftProfile make_builtin_profile(const std::string& name);

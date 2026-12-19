@@ -1,0 +1,82 @@
+#include "vision/ocr.hpp"
+
+#include "log.hpp"
+
+#ifdef TFT_HAVE_TESSERACT
+#include <leptonica/allheaders.h>
+#include <tesseract/baseapi.h>
+#endif
+
+namespace tft {
+
+#ifdef TFT_HAVE_TESSERACT
+
+struct OcrEngine::Impl {
+    tesseract::TessBaseAPI api;
+    bool ok = false;
+};
+
+OcrEngine::OcrEngine() : impl_(std::make_unique<Impl>()) {}
+
+OcrEngine::~OcrEngine() {
+    if (impl_ && impl_->ok) impl_->api.End();
+}
+
+bool OcrEngine::compiled_in() { return true; }
+
+bool OcrEngine::init(const std::string& langs, const std::string& datapath, std::string* err) {
+    if (impl_->ok) return true;
+    setMsgSeverity(L_SEVERITY_NONE); // silence leptonica's TIFF/bitmap-font noise on stderr
+    const char* dp = datapath.empty() ? nullptr : datapath.c_str();
+    if (impl_->api.Init(dp, langs.c_str(), tesseract::OEM_LSTM_ONLY) != 0) {
+        if (err) *err = "Tesseract init failed for '" + langs + "' (install tessdata for spa/eng)";
+        return false;
+    }
+    impl_->api.SetPageSegMode(tesseract::PSM_SINGLE_LINE);
+    impl_->api.SetVariable("user_defined_dpi", "300");
+    impl_->api.SetVariable("debug_file", "/dev/null");
+    // Champion names are proper nouns: dictionaries bias them towards real words
+    impl_->api.SetVariable("load_system_dawg", "0");
+    impl_->api.SetVariable("load_freq_dawg", "0");
+    impl_->ok = true;
+    return true;
+}
+
+bool OcrEngine::ready() const { return impl_ && impl_->ok; }
+
+std::string OcrEngine::read_line(const GrayImage& img, int* confidence) {
+    if (!ready() || img.empty()) return {};
+    impl_->api.SetImage(img.px.data(), img.w, img.h, 1, img.w);
+    char* txt = impl_->api.GetUTF8Text();
+    std::string out = txt ? txt : "";
+    delete[] txt;
+    if (confidence) *confidence = impl_->api.MeanTextConf();
+    impl_->api.Clear();
+    while (!out.empty() && (out.back() == '\n' || out.back() == ' ' || out.back() == '\r')) out.pop_back();
+    size_t first = out.find_first_not_of(" \n");
+    return first == std::string::npos ? std::string{} : out.substr(first);
+}
+
+#else // !TFT_HAVE_TESSERACT
+
+struct OcrEngine::Impl {};
+
+OcrEngine::OcrEngine() : impl_(std::make_unique<Impl>()) {}
+OcrEngine::~OcrEngine() = default;
+bool OcrEngine::compiled_in() { return false; }
+
+bool OcrEngine::init(const std::string&, const std::string&, std::string* err) {
+    if (err) *err = "Built without Tesseract (reconfigure with -Docr=enabled)";
+    return false;
+}
+
+bool OcrEngine::ready() const { return false; }
+
+std::string OcrEngine::read_line(const GrayImage&, int* confidence) {
+    if (confidence) *confidence = 0;
+    return {};
+}
+
+#endif
+
+} // namespace tft

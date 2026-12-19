@@ -6,6 +6,7 @@
 #include "gesture_runner.hpp"
 #include "hud_overlay.hpp"
 #include "log.hpp"
+#include "overlay/meta_overlay.hpp"
 #include "profile.hpp"
 #include "server.hpp"
 #include "tft_input.hpp"
@@ -161,6 +162,15 @@ int run_demo_session(const AppConfig& cfg) {
     TftInputEngine input(arena, gestures, profile);
     HudOverlay hud;
 
+    MetaOverlayController meta;
+    std::string meta_msg = meta.init(cfg.overlay && !cfg.demo_headless_verify, cfg.ocr_langs);
+    if (!meta.set().empty()) {
+        std::vector<std::pair<std::string, int>> pool;
+        for (const auto& c : meta.set().champions) pool.emplace_back(c.name, c.cost);
+        arena.set_champion_pool(pool);
+    }
+    if (!meta_msg.empty()) input.push_toast(meta_msg, 0xF5C542FFu, 4.0);
+
     HudRenderState hud_state;
     hud_state.show_hud = cfg.show_hud;
     hud_state.show_status_bar = cfg.show_status_bar;
@@ -185,7 +195,7 @@ int run_demo_session(const AppConfig& cfg) {
         SDL_GetRendererOutputSize(renderer, &ow, &oh);
         vp.recompute(ow, oh, 1920, 1080);
         // Exercise real hotkeys & gestures in headless verification mode
-        input.on_key(SDLK_SPACE, 0, true, false, vp);
+        input.on_key(SDLK_d, 0, true, false, vp);
         input.on_key(SDLK_f, 0, true, false, vp);
         input.on_key(SDLK_1, 0, true, false, vp);
         input.on_mouse_motion(vp.dst_x + 0.44 * vp.dst_w, vp.dst_y + 0.44 * vp.dst_h, vp);
@@ -248,6 +258,7 @@ int run_demo_session(const AppConfig& cfg) {
                         arena.update_profile_ref(profile);
                         input.push_toast("Reloaded profile: " + profile.name, 0x38BDF8FFu);
                     }
+                    meta.handle(cmd, frame, input);
                     if (input.mode() == InputMode::Typing) SDL_StartTextInput();
                     else SDL_StopTextInput();
                     break;
@@ -262,6 +273,7 @@ int run_demo_session(const AppConfig& cfg) {
 
         arena.update_profile_ref(profile);
         arena.render_frame(frame, dt);
+        meta.feed(frame, profile);
         upload_frame_to_texture(renderer, video_tex, tex_fmt, tex_w, tex_h, frame);
 
         input.prune_expired_effects();
@@ -272,6 +284,7 @@ int run_demo_session(const AppConfig& cfg) {
             SDL_Rect dst{vp.dst_x, vp.dst_y, vp.dst_w, vp.dst_h};
             SDL_RenderCopy(renderer, video_tex, nullptr, &dst);
         }
+        hud_state.meta = &meta.model();
         hud.render(renderer, vp, profile, input, hud_state);
         SDL_RenderPresent(renderer);
 
@@ -286,6 +299,7 @@ int run_demo_session(const AppConfig& cfg) {
         }
     }
 
+    meta.shutdown();
     gestures.stop();
     hud.destroy();
     if (video_tex) SDL_DestroyTexture(video_tex);
@@ -488,6 +502,9 @@ int run_play_session(const AppConfig& cfg) {
     hud_state.screen_off = screen_is_off;
     hud_state.device_label = session.device_name();
 
+    MetaOverlayController meta;
+    std::string meta_msg = meta.init(cfg.overlay, cfg.ocr_langs);
+
     SDL_Texture* video_tex = nullptr;
     FramePixelFormat tex_fmt = FramePixelFormat::None;
     int tex_w = 0, tex_h = 0;
@@ -500,6 +517,7 @@ int run_play_session(const AppConfig& cfg) {
     auto last_flex_resize = std::chrono::steady_clock::now();
 
     input.push_toast("Connected to " + session.device_name() + " — Press F9 to calibrate buttons!", 0x34D399FFu, 3.5);
+    if (!meta_msg.empty()) input.push_toast(meta_msg, 0xF5C542FFu, 4.0);
 
     while (running) {
         if (video.has_ended()) {
@@ -581,6 +599,7 @@ int run_play_session(const AppConfig& cfg) {
                         profile = load_profile(prof_name);
                         input.push_toast("Reloaded profile: " + profile.name, 0x38BDF8FFu);
                     }
+                    meta.handle(cmd, cur_frame, input);
                     if (input.mode() == InputMode::Typing) SDL_StartTextInput();
                     else SDL_StopTextInput();
                     break;
@@ -593,6 +612,7 @@ int run_play_session(const AppConfig& cfg) {
         if (video.consume_latest_frame(last_seq, cur_frame)) {
             last_seq = cur_frame.sequence;
             upload_frame_to_texture(renderer, video_tex, tex_fmt, tex_w, tex_h, cur_frame);
+            meta.feed(cur_frame, profile);
             vp.recompute(out_w, out_h, cur_frame.width, cur_frame.height);
         }
 
@@ -606,6 +626,7 @@ int run_play_session(const AppConfig& cfg) {
             SDL_Rect dst{vp.dst_x, vp.dst_y, vp.dst_w, vp.dst_h};
             SDL_RenderCopy(renderer, video_tex, nullptr, &dst);
         }
+        hud_state.meta = &meta.model();
         hud.render(renderer, vp, profile, input, hud_state);
         SDL_RenderPresent(renderer);
     }
@@ -619,6 +640,7 @@ int run_play_session(const AppConfig& cfg) {
         session.send_set_display_power(true);
     }
 
+    meta.shutdown();
     gestures.stop();
     hud.destroy();
     if (video_tex) SDL_DestroyTexture(video_tex);

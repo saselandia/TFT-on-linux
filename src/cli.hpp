@@ -12,6 +12,8 @@ enum class Command {
     Doctor,
     Wireless,
     Profiles,
+    Data,
+    Vision,
     Help,
     Version,
 };
@@ -65,6 +67,16 @@ struct AppConfig {
     bool setup_force = false;
 
     // Diagnostics / logging
+    // Overlay data / vision
+    std::string data_action = "status"; // data: status | update
+    std::string set_mutator;            // data update: force e.g. TFTSet17 (default auto-detect)
+    std::string data_lang = "es_es";    // CommunityDragon locale
+    bool data_no_icons = false;
+    std::string vision_image;           // vision: PNG capture to analyze
+    std::string vision_dump;            // vision: dir for crops + annotated.png
+    std::string ocr_langs = "spa+eng";  // Tesseract languages
+    bool overlay = true;                // live shop reader + meta overlay in play/demo
+
     bool verbose = false;
     bool demo_headless_verify = false; // render test frames and exit cleanly
 };

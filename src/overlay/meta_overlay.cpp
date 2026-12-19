@@ -1,0 +1,463 @@
+#include "overlay/meta_overlay.hpp"
+
+#include "log.hpp"
+#include "tft_input.hpp"
+#include "vision/gray_image.hpp"
+
+#include <pango/pangocairo.h>
+
+#include <algorithm>
+#include <chrono>
+#include <cmath>
+#include <cstdio>
+#include <ctime>
+#include <filesystem>
+
+namespace fs = std::filesystem;
+
+namespace tft {
+
+namespace {
+
+constexpr uint32_t kGold = 0xF5C542FFu;
+constexpr uint32_t kCarry = 0xFF7A45FFu;
+constexpr uint32_t kPanelBg = 0x0A1220E6u;
+constexpr uint32_t kText = 0xF0E6D2FFu;
+constexpr uint32_t kMuted = 0x94A3B8FFu;
+constexpr uint32_t kAccent = 0x38BDF8FFu;
+
+void set_rgba(cairo_t* cr, uint32_t rgba, double alpha_scale = 1.0) {
+    cairo_set_source_rgba(cr, ((rgba >> 24) & 0xFF) / 255.0, ((rgba >> 16) & 0xFF) / 255.0,
+                          ((rgba >> 8) & 0xFF) / 255.0, std::clamp((rgba & 0xFF) / 255.0 * alpha_scale, 0.0, 1.0));
+}
+
+uint32_t cost_rgba(int cost) {
+    switch (cost) {
+        case 1: return 0x9CA3AFFFu;
+        case 2: return 0x22C55EFFu;
+        case 3: return 0x3B82F6FFu;
+        case 4: return 0xC026D3FFu;
+        case 5: return 0xF59E0BFFu;
+        default: return 0xF43F5EFFu;
+    }
+}
+
+void rounded_rect(cairo_t* cr, double x, double y, double w, double h, double r) {
+    r = std::min(r, std::min(w, h) * 0.5);
+    cairo_new_sub_path(cr);
+    cairo_arc(cr, x + w - r, y + r, r, -M_PI * 0.5, 0.0);
+    cairo_arc(cr, x + w - r, y + h - r, r, 0.0, M_PI * 0.5);
+    cairo_arc(cr, x + r, y + h - r, r, M_PI * 0.5, M_PI);
+    cairo_arc(cr, x + r, y + r, r, M_PI, M_PI * 1.5);
+    cairo_close_path(cr);
+}
+
+std::string font(const char* family_style, double px) {
+    char buf[64];
+    std::snprintf(buf, sizeof(buf), "%s %dpx", family_style, std::max(8, static_cast<int>(std::lround(px))));
+    return buf;
+}
+
+// Draws (optionally wrapped) text, returns its pixel height
+double text(cairo_t* cr, double x, double y, const std::string& s, const std::string& fdesc,
+            uint32_t rgba, double wrap_w = -1.0, bool center = false, double* out_w = nullptr) {
+    PangoLayout* layout = pango_cairo_create_layout(cr);
+    PangoFontDescription* desc = pango_font_description_from_string(fdesc.c_str());
+    pango_layout_set_font_description(layout, desc);
+    if (wrap_w > 0) {
+        pango_layout_set_width(layout, static_cast<int>(wrap_w * PANGO_SCALE));
+        pango_layout_set_wrap(layout, PANGO_WRAP_WORD_CHAR);
+    }
+    pango_layout_set_text(layout, s.c_str(), -1);
+    int w = 0, h = 0;
+    pango_layout_get_pixel_size(layout, &w, &h);
+    double dx = center ? x - w * 0.5 : x;
+    cairo_move_to(cr, dx + 1, y + 1);
+    cairo_set_source_rgba(cr, 0, 0, 0, 0.65);
+    pango_cairo_show_layout(cr, layout);
+    cairo_move_to(cr, dx, y);
+    set_rgba(cr, rgba);
+    pango_cairo_show_layout(cr, layout);
+    pango_font_description_free(desc);
+    g_object_unref(layout);
+    if (out_w) *out_w = w;
+    return h;
+}
+
+void pill(cairo_t* cr, double cx, double cy, const std::string& s, const std::string& fdesc,
+          uint32_t bg, uint32_t border) {
+    PangoLayout* layout = pango_cairo_create_layout(cr);
+    PangoFontDescription* desc = pango_font_description_from_string(fdesc.c_str());
+    pango_layout_set_font_description(layout, desc);
+    pango_layout_set_text(layout, s.c_str(), -1);
+    int w = 0, h = 0;
+    pango_layout_get_pixel_size(layout, &w, &h);
+    pango_font_description_free(desc);
+    g_object_unref(layout);
+    double pw = w + 12, ph = h + 4;
+    rounded_rect(cr, cx - pw * 0.5, cy - ph * 0.5, pw, ph, ph * 0.5);
+    set_rgba(cr, bg);
+    cairo_fill_preserve(cr);
+    set_rgba(cr, border);
+    cairo_set_line_width(cr, 1.3);
+    cairo_stroke(cr);
+    text(cr, cx, cy - h * 0.5, s, fdesc, 0xFFFFFFFFu, -1, true);
+}
+
+// Square icon with cost/plain border; falls back to initials when the PNG is missing
+void icon(cairo_t* cr, IconCache& icons, const std::string& rel, double x, double y, double size,
+          uint32_t border, const std::string& fallback, double border_w = 2.0) {
+    rounded_rect(cr, x, y, size, size, size * 0.16);
+    cairo_set_source_rgba(cr, 0.05, 0.08, 0.13, 1.0);
+    cairo_fill_preserve(cr);
+    cairo_save(cr);
+    cairo_clip(cr);
+    if (cairo_surface_t* s = icons.get(rel)) {
+        int iw = cairo_image_surface_get_width(s), ih = cairo_image_surface_get_height(s);
+        double sc = size / std::max(1, std::min(iw, ih));
+        cairo_translate(cr, x + (size - iw * sc) * 0.5, y + (size - ih * sc) * 0.5);
+        cairo_scale(cr, sc, sc);
+        cairo_set_source_surface(cr, s, 0, 0);
+        cairo_pattern_set_filter(cairo_get_source(cr), CAIRO_FILTER_GOOD);
+        cairo_paint(cr);
+    } else {
+        std::string ini = fallback.substr(0, std::min<size_t>(2, fallback.size()));
+        text(cr, x + size * 0.5, y + size * 0.28, ini, font("Sans Bold", size * 0.34), kMuted, -1, true);
+    }
+    cairo_restore(cr);
+    rounded_rect(cr, x, y, size, size, size * 0.16);
+    set_rgba(cr, border);
+    cairo_set_line_width(cr, border_w);
+    cairo_stroke(cr);
+}
+
+void glow_border(cairo_t* cr, double x, double y, double w, double h, uint32_t rgba, double pulse) {
+    const double widths[] = {14.0, 8.0, 3.0};
+    const double alphas[] = {0.14, 0.30, 0.95};
+    for (int i = 0; i < 3; ++i) {
+        rounded_rect(cr, x, y, w, h, 10.0);
+        set_rgba(cr, rgba, alphas[i] * (i < 2 ? (0.6 + 0.4 * pulse) : 1.0));
+        cairo_set_line_width(cr, widths[i]);
+        cairo_stroke(cr);
+    }
+}
+
+bool in_shop(const MetaOverlayModel& m, int champion) {
+    if (champion < 0) return false;
+    for (const auto& s : m.shop.slots) if (s.champion == champion) return true;
+    return false;
+}
+
+void draw_shop_highlights(cairo_t* cr, const ViewportTransform& vp, const TftProfile& profile,
+                          const MetaOverlayModel& m, double pulse, double scale) {
+    const Comp* comp = m.active_comp();
+    for (int i = 0; i < kShopSlots; ++i) {
+        const auto& slot = m.shop.slots[static_cast<size_t>(i)];
+        if (slot.champion < 0 || !m.set || slot.champion >= static_cast<int>(m.set->champions.size())) continue;
+        const auto& champ = m.set->champions[static_cast<size_t>(slot.champion)];
+        NormRect r = shop_card_rect(profile, i);
+        double x0, y0, x1, y1;
+        vp.norm_to_window(r.x, r.y, x0, y0);
+        vp.norm_to_window(r.x + r.w, r.y + r.h, x1, y1);
+
+        bool wanted = comp && comp->wants(slot.champion);
+        bool carry = comp && comp->is_carry(slot.champion);
+        if (wanted) {
+            uint32_t c = carry ? kCarry : kGold;
+            glow_border(cr, x0, y0, x1 - x0, y1 - y0, c, pulse);
+            pill(cr, (x0 + x1) * 0.5, y0 - 12 * scale, carry ? "★ CARRY · " + champ.name : "✓ " + champ.name,
+                 font("Sans Bold", 12 * scale), 0x0A1220EEu, c);
+        } else if (m.panel_visible) {
+            // Debug/learning aid: show what the reader recognized
+            pill(cr, (x0 + x1) * 0.5, y0 - 12 * scale, champ.name, font("Sans", 11 * scale), 0x0A1220BBu, 0x47556999u);
+        }
+    }
+}
+
+double section_title(cairo_t* cr, double x, double y, const std::string& t, double scale) {
+    return text(cr, x, y, t, font("Sans Bold", 11 * scale), kAccent) + 4 * scale;
+}
+
+void draw_panel(cairo_t* cr, const ViewportTransform& vp, const MetaOverlayModel& m, IconCache& icons,
+                double pulse, double scale) {
+    const double pad = 12 * scale;
+    const double pw = 340 * scale;
+    const double px = vp.dst_x + 10 * scale;
+    const double py = vp.dst_y + 48 * scale;
+    const double inner = pw - pad * 2;
+    const double max_h = vp.dst_h - 60 * scale;
+
+    cairo_push_group(cr);
+    double x = px + pad;
+    double y = py + pad;
+
+    std::string title = "TFT META";
+    if (m.set && !m.set->set_mutator.empty()) title += " · Set " + std::to_string(m.set->set_number);
+    y += text(cr, x, y, title, font("Sans Bold", 15 * scale), kGold);
+    y += text(cr, x, y, "F3 ocultar · F6/F7 cambiar comp · F10 captura", font("Sans", 10 * scale), kMuted) + 8 * scale;
+
+    const Comp* comp = m.active_comp();
+    if (!m.set || m.set->empty()) {
+        y += text(cr, x, y, m.data_status.empty() ? "Sin datos del set.\nEjecuta: tft-linux data update" : m.data_status,
+                  font("Sans", 12 * scale), kText, inner) + 8 * scale;
+    } else if (!comp) {
+        y += text(cr, x, y, "Sin composiciones. Añade JSON en ~/.config/tft-linux/comps/ (ver data/comps/)",
+                  font("Sans", 12 * scale), kText, inner) + 8 * scale;
+    } else {
+        // Comp header
+        char idx[32];
+        std::snprintf(idx, sizeof(idx), "%d/%zu", m.comp_index + 1, m.comps->size());
+        double tw = 0;
+        if (!comp->tier.empty()) {
+            std::string tier = comp->tier;
+            double th = 22 * scale;
+            double tbw = std::max(th, 10 * scale + 8 * scale * static_cast<double>(tier.size()));
+            rounded_rect(cr, x, y, tbw, th, 5 * scale);
+            set_rgba(cr, tier == "S" ? 0xEF4444FFu : tier == "A" ? 0xF59E0BFFu : tier == "B" ? 0x22C55EFFu : 0x64748BFFu);
+            cairo_fill(cr);
+            text(cr, x + tbw * 0.5, y + 2 * scale, tier, font("Sans Bold", 13 * scale), 0xFFFFFFFFu, -1, true);
+            tw = tbw + 8 * scale;
+        }
+        double nh = text(cr, x + tw, y, comp->name, font("Sans Bold", 14 * scale), kText, inner - tw - 40 * scale);
+        text(cr, px + pw - pad - 34 * scale, y + 2 * scale, idx, font("Sans", 11 * scale), kMuted);
+        y += std::max(nh, 22 * scale) + 8 * scale;
+
+        // Traits
+        if (!comp->traits.empty()) {
+            double tx = x;
+            const double isz = 20 * scale;
+            for (const auto& t : comp->traits) {
+                std::string label = t.name + (t.count > 0 ? " " + std::to_string(t.count) : "");
+                std::string rel = (t.trait >= 0) ? m.set->traits[static_cast<size_t>(t.trait)].icon_file : "";
+                double lw = 0;
+                // measure by drawing off-panel is costly; estimate width conservatively
+                double est = isz + 6 * scale + 7.2 * scale * static_cast<double>(label.size());
+                if (tx + est > x + inner && tx > x) {
+                    tx = x;
+                    y += isz + 4 * scale;
+                }
+                icon(cr, icons, rel, tx, y, isz, 0xC89B3CCCu, t.name, 1.2);
+                text(cr, tx + isz + 4 * scale, y + 2 * scale, label, font("Sans", 11 * scale), kText, -1, false, &lw);
+                tx += isz + 4 * scale + lw + 10 * scale;
+            }
+            y += isz + 10 * scale;
+        }
+
+        // Units grid
+        y += section_title(cr, x, y, "UNIDADES", scale);
+        const double usz = 50 * scale;
+        const double gap = (inner - usz * 5) / 4.0;
+        int col = 0;
+        for (const auto& u : comp->units) {
+            double ux = x + col * (usz + gap);
+            const SetChampion* ch = (u.champion >= 0) ? &m.set->champions[static_cast<size_t>(u.champion)] : nullptr;
+            bool shop_hit = in_shop(m, u.champion);
+            if (shop_hit) {
+                rounded_rect(cr, ux - 4 * scale, y - 4 * scale, usz + 8 * scale, usz + 8 * scale, 10 * scale);
+                set_rgba(cr, u.carry ? kCarry : kGold, 0.35 + 0.45 * pulse);
+                cairo_set_line_width(cr, 3 * scale);
+                cairo_stroke(cr);
+            }
+            icon(cr, icons, ch ? ch->icon_file : "", ux, y, usz, ch ? cost_rgba(ch->cost) : 0x475569FFu, u.name,
+                 2.2 * scale);
+            if (u.carry) text(cr, ux + usz - 13 * scale, y - 2 * scale, "★", font("Sans Bold", 13 * scale), kCarry);
+            std::string nm = ch ? ch->name : u.name + "?";
+            text(cr, ux + usz * 0.5, y + usz + 2 * scale, nm, font("Sans", 9.5 * scale), ch ? kText : 0xF87171FFu,
+                 -1, true);
+            if (++col == 5) {
+                col = 0;
+                y += usz + 20 * scale;
+            }
+        }
+        if (col != 0) y += usz + 20 * scale;
+        y += 4 * scale;
+
+        // Carries + BiS items
+        bool any_items = false;
+        for (const auto& u : comp->units) any_items |= !u.items.empty();
+        if (any_items) {
+            y += section_title(cr, x, y, "OBJETOS (BiS)", scale);
+            const double isz = 26 * scale;
+            for (const auto& u : comp->units) {
+                if (u.items.empty()) continue;
+                const SetChampion* ch = (u.champion >= 0) ? &m.set->champions[static_cast<size_t>(u.champion)] : nullptr;
+                icon(cr, icons, ch ? ch->icon_file : "", x, y, isz, ch ? cost_rgba(ch->cost) : 0x475569FFu, u.name, 1.6);
+                double ix = x + isz + 8 * scale;
+                for (size_t k = 0; k < u.items.size(); ++k) {
+                    int id = k < u.item_ids.size() ? u.item_ids[k] : -1;
+                    icon(cr, icons, id >= 0 ? m.set->items[static_cast<size_t>(id)].icon_file : "", ix, y, isz,
+                         0xC89B3C99u, u.items[k], 1.2);
+                    ix += isz + 4 * scale;
+                }
+                std::string names;
+                for (size_t k = 0; k < u.items.size(); ++k) names += (k ? ", " : "") + u.items[k];
+                double h = text(cr, ix + 4 * scale, y + 1 * scale, names, font("Sans", 9.5 * scale), kMuted,
+                                x + inner - ix - 4 * scale);
+                y += std::max(isz, h) + 6 * scale;
+            }
+            y += 4 * scale;
+        }
+
+        // Positioning
+        bool any_pos = false;
+        for (const auto& u : comp->units) any_pos |= !u.position.empty();
+        if (any_pos) {
+            y += section_title(cr, x, y, "POSICIONAMIENTO", scale);
+            for (const auto& u : comp->units) {
+                if (u.position.empty()) continue;
+                std::string nm = u.champion >= 0 ? m.set->champions[static_cast<size_t>(u.champion)].name : u.name;
+                y += text(cr, x, y, "• " + nm + ": " + u.position, font("Sans", 10.5 * scale), kText, inner) + 2 * scale;
+            }
+            y += 6 * scale;
+        }
+
+        if (!comp->notes.empty()) {
+            y += section_title(cr, x, y, "NOTAS", scale);
+            y += text(cr, x, y, comp->notes, font("Sans", 10.5 * scale), kText, inner) + 8 * scale;
+        }
+    }
+
+    // Live shop reader footer
+    y += section_title(cr, x, y, "TIENDA (OCR)", scale);
+    if (!m.reader_active) {
+        y += text(cr, x, y, m.shop.status.empty() ? "Lector inactivo" : m.shop.status, font("Sans", 10 * scale),
+                  kMuted, inner);
+    } else {
+        std::string line;
+        for (int i = 0; i < kShopSlots; ++i) {
+            const auto& s = m.shop.slots[static_cast<size_t>(i)];
+            std::string nm = (s.champion >= 0 && m.set) ? m.set->champions[static_cast<size_t>(s.champion)].name : "—";
+            line += std::to_string(i + 1) + " " + nm + (i + 1 < kShopSlots ? "   " : "");
+        }
+        y += text(cr, x, y, line, font("Sans", 10.5 * scale), kText, inner) + 2 * scale;
+        y += text(cr, x, y, m.shop.status + " · " + std::to_string(m.shop.ocr_runs) + " lecturas",
+                  font("Sans", 9 * scale), kMuted, inner);
+    }
+    y += pad;
+
+    cairo_pattern_t* content = cairo_pop_group(cr);
+    double ph = std::min(y - py, max_h);
+    rounded_rect(cr, px, py, pw, ph, 12 * scale);
+    set_rgba(cr, kPanelBg);
+    cairo_fill_preserve(cr);
+    set_rgba(cr, 0xC89B3CAAu, 0.7 + 0.3 * pulse);
+    cairo_set_line_width(cr, 1.5);
+    cairo_stroke(cr);
+    cairo_save(cr);
+    rounded_rect(cr, px, py, pw, ph, 12 * scale);
+    cairo_clip(cr);
+    cairo_set_source(cr, content);
+    cairo_paint(cr);
+    cairo_restore(cr);
+    cairo_pattern_destroy(content);
+}
+
+} // namespace
+
+const Comp* MetaOverlayModel::active_comp() const {
+    if (!comps || comps->empty()) return nullptr;
+    int i = std::clamp(comp_index, 0, static_cast<int>(comps->size()) - 1);
+    return &(*comps)[static_cast<size_t>(i)];
+}
+
+bool MetaOverlayModel::wants_drawing() const {
+    if (panel_visible) return true;
+    if (!highlight_shop || !active_comp()) return false;
+    for (const auto& s : shop.slots) if (s.champion >= 0) return true;
+    return false;
+}
+
+IconCache::~IconCache() { clear(); }
+
+void IconCache::clear() {
+    for (auto& [k, s] : cache_) if (s) cairo_surface_destroy(s);
+    cache_.clear();
+}
+
+cairo_surface_t* IconCache::get(const std::string& rel) {
+    if (rel.empty()) return nullptr;
+    if (auto it = cache_.find(rel); it != cache_.end()) return it->second;
+    std::string path = (fs::path(meta_data_dir()) / rel).string();
+    cairo_surface_t* s = cairo_image_surface_create_from_png(path.c_str());
+    if (cairo_surface_status(s) != CAIRO_STATUS_SUCCESS) {
+        cairo_surface_destroy(s);
+        s = nullptr;
+    }
+    cache_[rel] = s;
+    return s;
+}
+
+void draw_meta_overlay(cairo_t* cr, const ViewportTransform& vp, const TftProfile& profile,
+                       const MetaOverlayModel& m, IconCache& icons) {
+    double t = std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count();
+    double pulse = 0.5 + 0.5 * std::sin(t * 4.0);
+    double scale = std::clamp(vp.dst_h / 1080.0, 0.75, 1.8);
+    if (m.highlight_shop) draw_shop_highlights(cr, vp, profile, m, pulse, scale);
+    if (m.panel_visible) draw_panel(cr, vp, m, icons, pulse, scale);
+}
+
+// ---------------------------------------------------------------------------------------------
+
+std::string MetaOverlayController::init(bool enabled, const std::string& ocr_langs) {
+    enabled_ = enabled;
+    model_ = MetaOverlayModel{};
+    if (!enabled) return {};
+    std::string err, from;
+    if (!load_set_data(set_, &from, &err)) {
+        model_.data_status = "Sin datos del set. Ejecuta: tft-linux data update";
+        LOGW("overlay", "%s", err.c_str());
+        return "Overlay: sin datos (tft-linux data update)";
+    }
+    std::vector<std::string> warnings;
+    comps_ = load_comps(set_, &warnings);
+    for (const auto& w : warnings) LOGW("overlay", "%s", w.c_str());
+    model_.set = &set_;
+    model_.comps = &comps_;
+    reader_.start(set_, ocr_langs);
+    LOGI("overlay", "Loaded %s (%zu champions) and %zu comps from %s", set_.set_mutator.c_str(),
+         set_.champions.size(), comps_.size(), from.c_str());
+    return "Overlay " + set_.set_mutator + ": " + std::to_string(comps_.size()) + " comps · F3 panel";
+}
+
+void MetaOverlayController::shutdown() { reader_.stop(); }
+
+void MetaOverlayController::feed(const DecodedFrame& frame, const TftProfile& profile) {
+    if (enabled_) reader_.feed(frame, profile);
+}
+
+void MetaOverlayController::handle(const SystemCommand& cmd, const DecodedFrame& last_frame, TftInputEngine& input) {
+    if (cmd.capture_frame) {
+        std::error_code ec;
+        fs::path dir = fs::path(meta_cache_dir()).parent_path() / "captures";
+        fs::create_directories(dir, ec);
+        char name[64];
+        std::time_t now = std::time(nullptr);
+        std::strftime(name, sizeof(name), "frame-%Y%m%d-%H%M%S.png", std::localtime(&now));
+        fs::path out = dir / name;
+        if (save_frame_png(last_frame, out.string())) {
+            input.push_toast("Frame guardado: " + out.string(), 0x34D399FFu, 4.0);
+            LOGI("overlay", "Saved raw frame to %s (tft-linux vision --image ...)", out.c_str());
+        } else {
+            input.push_toast("No hay frame para capturar", 0xF43F5EFFu);
+        }
+    }
+    if (!enabled_) {
+        if (cmd.toggle_meta_panel) input.push_toast("Overlay desactivado (--no-overlay)", 0xF59E0BFFu);
+        return;
+    }
+    if (cmd.toggle_meta_panel) model_.panel_visible = !model_.panel_visible;
+    if ((cmd.next_comp || cmd.prev_comp) && !comps_.empty()) {
+        int n = static_cast<int>(comps_.size());
+        model_.comp_index = (model_.comp_index + (cmd.next_comp ? 1 : n - 1)) % n;
+        input.push_toast("Comp: " + comps_[static_cast<size_t>(model_.comp_index)].name, kGold);
+    }
+    if (cmd.shop_changed) reader_.request_rescan();
+}
+
+const MetaOverlayModel& MetaOverlayController::model() {
+    model_.shop = reader_.snapshot();
+    model_.reader_active = model_.shop.ocr_ready;
+    return model_;
+}
+
+} // namespace tft

@@ -1,6 +1,7 @@
 #include "app.hpp"
 #include "cli.hpp"
 #include "log.hpp"
+#include "meta/data_cmd.hpp"
 #include "setup.hpp"
 
 #include <cstdio>
@@ -33,6 +34,10 @@ int main(int argc, char** argv) {
             return tft::run_wireless(cfg);
         case tft::Command::Profiles:
             return tft::run_profiles_cmd(cfg);
+        case tft::Command::Data:
+            return tft::run_data_cmd(cfg);
+        case tft::Command::Vision:
+            return tft::run_vision_cmd(cfg);
         case tft::Command::Demo:
             return tft::run_demo_session(cfg);
         case tft::Command::Play:

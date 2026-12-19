@@ -2,7 +2,13 @@
 #include "demo_scene.hpp"
 #include "gesture_runner.hpp"
 #include "profile.hpp"
+#include "meta/comps.hpp"
+#include "meta/set_data.hpp"
 #include "protocol.hpp"
+#include "vision/fuzzy.hpp"
+#include "vision/gray_image.hpp"
+#include "vision/ocr.hpp"
+#include "vision/shop_reader.hpp"
 #include "server.hpp"
 #include "tft_input.hpp"
 
@@ -225,8 +231,8 @@ void test_tft_input_and_gestures() {
     ViewportTransform vp;
     vp.recompute(1920, 1080, 1920, 1080);
 
-    // 1. Reroll [Space] -> exact DOWN + UP tap at reroll coords
-    input.on_key(SDLK_SPACE, 0, true, false, vp);
+    // 1. Reroll [D] -> exact DOWN + UP tap at reroll coords
+    input.on_key(SDLK_d, 0, true, false, vp);
     EXPECT_EQ(sink.touches.size(), 2u);
     EXPECT_EQ(sink.touches[0].action, proto::MotionAction::Down);
     EXPECT_EQ(sink.touches[1].action, proto::MotionAction::Up);
@@ -294,7 +300,7 @@ void test_tft_input_and_gestures() {
     sink.touches.clear();
     input.on_key(SDLK_F12, 0, true, false, vp);
     EXPECT_EQ(input.mode(), InputMode::Typing);
-    input.on_key(SDLK_SPACE, 0, true, false, vp);
+    input.on_key(SDLK_d, 0, true, false, vp);
     EXPECT_EQ(sink.touches.size(), 0u);
     input.on_text_input("gg wp");
     EXPECT_EQ(sink.texts.size(), 1u);
@@ -306,7 +312,7 @@ void test_tft_input_and_gestures() {
     input.on_key(SDLK_F9, 0, true, false, vp);
     EXPECT_EQ(input.mode(), InputMode::Calibrating);
     input.on_mouse_motion(384.0, 864.0, vp); // nx=0.2, ny=0.8
-    input.on_key(SDLK_SPACE, 0, true, false, vp);
+    input.on_key(SDLK_d, 0, true, false, vp);
     EXPECT_NEAR(profile.points["reroll"].x, 0.2, 1e-3);
     EXPECT_NEAR(profile.points["reroll"].y, 0.8, 1e-3);
     EXPECT_TRUE(input.profile_dirty());
@@ -324,7 +330,7 @@ void test_demo_arena_integration() {
     int initial_units = arena.units_count();
 
     // Reroll costs 2g
-    input.on_key(SDLK_SPACE, 0, true, false, vp);
+    input.on_key(SDLK_d, 0, true, false, vp);
     EXPECT_EQ(arena.gold(), initial_gold - 2);
 
     // Buy XP costs 4g
@@ -344,6 +350,157 @@ void test_demo_arena_integration() {
     EXPECT_EQ(arena.active_board(), 0);
 }
 
+void test_fuzzy_matcher() {
+    EXPECT_EQ(normalize_for_match("Nunu y Willump"), std::string("nunuywillump"));
+    EXPECT_EQ(normalize_for_match("Kai'Sa"), std::string("kaisa"));
+    EXPECT_EQ(normalize_for_match("Bastión ÁNIMA Ñ"), std::string("bastionaniman"));
+    EXPECT_EQ(levenshtein("jhin", "jinx"), static_cast<size_t>(2));
+
+    NameMatcher m;
+    m.add(0, "Jhin");
+    m.add(1, "Miss Fortune");
+    m.add(2, "Zed");
+    m.add(3, "Nunu y Willump");
+    m.add(3, "Nunu & Willump");
+    m.add(4, "Kai'Sa");
+    EXPECT_EQ(m.match("@ Jhin 5").index, 0);            // stray coin glyph + cost digit
+    EXPECT_EQ(m.match("Miss Forlune").index, 1);        // one OCR error
+    EXPECT_EQ(m.match("Zed").index, 2);
+    EXPECT_EQ(m.match("Zcd").index, -1);                // short names need exact hits
+    EXPECT_EQ(m.match("Nunu y Wil1ump").index, 3);
+    EXPECT_EQ(m.match("KaiSa").index, 4);
+    EXPECT_EQ(m.match("~~ ..").index, -1);
+    EXPECT_EQ(m.match("").index, -1);
+}
+
+void test_profile_regions() {
+    TftProfile p = make_builtin_profile("tft-16x9-virtual");
+    NormRect def = shop_name_rect(p, 0);
+    EXPECT_TRUE(def.valid());
+    const auto* s1 = p.find_point("shop_1");
+    EXPECT_NEAR(def.x + def.w * 0.5, s1->x, 1e-6);
+    EXPECT_TRUE(def.y > s1->y); // name strip below card centre
+
+    p.regions["shop_name_2"] = NormRect{0.30, 0.93, 0.10, 0.03};
+    std::string js = serialize_profile_json(p);
+    TftProfile back;
+    EXPECT_TRUE(parse_profile_json(js, back));
+    NormRect r = shop_name_rect(back, 1);
+    EXPECT_NEAR(r.x, 0.30, 1e-4);
+    EXPECT_NEAR(r.y, 0.93, 1e-4);
+    EXPECT_NEAR(r.w, 0.10, 1e-4);
+    EXPECT_NEAR(r.h, 0.03, 1e-4);
+}
+
+void test_set_data_and_comps() {
+    const std::string raw = R"({
+      "items": [
+        {"apiName":"TFT_Item_InfinityEdge","name":"Filo infinito","composition":["a","b"],"icon":"assets/x/ie.tex"},
+        {"apiName":"TFT_Item_Dup","name":"Filo infinito","composition":["a","b"],"icon":"assets/x/ie2.tex"},
+        {"apiName":"TFT_Item_Placeholder","name":"tft_item_name_Foo","composition":["a","b"]},
+        {"apiName":"TFT_Item_BFSword","name":"Espada","composition":[]}
+      ],
+      "setData": [
+        {"mutator":"TFTSet17","number":17,"champions":[
+          {"apiName":"TFT17_Jhin","name":"Jhin","cost":5,"traits":["Estrella oscura"],"tileIcon":"ASSETS/Characters/TFT17_Jhin/HUD/TFT17_Jhin_Square.tex"},
+          {"apiName":"TFT17_MissFortune","name":"Miss Fortune","cost":3,"traits":["Conducto"]},
+          {"apiName":"TFT17_MissFortune_Alt","name":"Miss Fortune","cost":3,"traits":["Conducto"]},
+          {"apiName":"TFT17_Summon","name":"Invocación","cost":null,"traits":["X"]},
+          {"apiName":"TFT17_Dummy","name":"Maniquí","cost":1,"traits":[]}
+        ],"traits":[{"apiName":"TFT17_DarkStar","name":"Estrella oscura","icon":"a.tex","effects":[{"minUnits":2},{"minUnits":4},{"minUnits":25000}]}]},
+        {"mutator":"TFTSet18","number":18,"champions":[
+          {"apiName":"TFT10_Ahri","name":"Ahri","cost":4,"traits":["K/DA"]}
+        ],"traits":[]}
+      ]})";
+    const std::string raw_en = R"({"items":[],"setData":[{"mutator":"TFTSet17","number":17,
+      "champions":[{"apiName":"TFT17_Jhin","name":"Jhin"}],"traits":[{"apiName":"TFT17_DarkStar","name":"Dark Star"}]}]})";
+
+    SetData set;
+    std::string err;
+    EXPECT_TRUE(build_set_from_cdragon(raw, &raw_en, "", "es_es", set, &err));
+    EXPECT_EQ(set.set_mutator, std::string("TFTSet17")); // TFTSet18 is a Set 10 revival
+    EXPECT_EQ(set.champions.size(), static_cast<size_t>(2));
+    EXPECT_EQ(set.items.size(), static_cast<size_t>(1));
+    int jhin = set.find_champion("jhin");
+    EXPECT_TRUE(jhin >= 0);
+    if (jhin >= 0) {
+        EXPECT_EQ(set.champions[jhin].icon_url,
+                  std::string("https://raw.communitydragon.org/latest/game/assets/characters/tft17_jhin/hud/tft17_jhin_square.png"));
+    }
+    int mf = set.find_champion("Miss Fortune");
+    EXPECT_TRUE(mf >= 0);
+    if (mf >= 0) EXPECT_EQ(set.champions[mf].api, std::string("TFT17_MissFortune"));
+    EXPECT_EQ(set.find_trait("Dark Star"), set.find_trait("estrella OSCURA"));
+    EXPECT_EQ(set.traits[0].breakpoints, (std::vector<int>{2, 4}));
+
+    SetData round;
+    EXPECT_TRUE(parse_set_json(serialize_set_json(set), round));
+    EXPECT_EQ(round.champions.size(), set.champions.size());
+    EXPECT_EQ(round.find_champion("TFT17_Jhin"), jhin);
+
+    std::vector<Comp> comps;
+    EXPECT_TRUE(parse_comps_json(R"({"comps":[{"name":"Test","tier":"A","units":[
+        {"name":"Jhin","carry":true,"items":["Filo infinito","Inventado"]},"Miss Fortune","Nadie"],
+        "traits":[{"name":"Dark Star","count":4}]}]})", comps));
+    resolve_comps(comps, set);
+    EXPECT_EQ(comps.size(), static_cast<size_t>(1));
+    if (!comps.empty()) {
+        const Comp& c = comps[0];
+        EXPECT_TRUE(c.wants(jhin) && c.is_carry(jhin));
+        EXPECT_TRUE(c.wants(mf) && !c.is_carry(mf));
+        EXPECT_EQ(c.units[2].champion, -1);
+        EXPECT_EQ(c.units[0].item_ids, (std::vector<int>{0, -1}));
+        EXPECT_TRUE(c.traits[0].trait >= 0);
+    }
+}
+
+// End-to-end: demo arena renders real names on shop cards -> crop -> Tesseract -> fuzzy match
+void test_shop_ocr_on_demo_frame() {
+    OcrEngine ocr;
+    std::string err;
+    if (!ocr.init("spa+eng", {}, &err)) {
+        std::printf("SKIP shop OCR test: %s\n", err.c_str());
+        return;
+    }
+    const std::vector<std::pair<std::string, int>> pool = {
+        {"Jhin", 5}, {"Miss Fortune", 3}, {"Nunu y Willump", 4}, {"Kai'Sa", 3}, {"Aurelion Sol", 4},
+        {"Cho'Gath", 1}, {"Twisted Fate", 1}, {"Bel'Veth", 2}, {"LeBlanc", 4}, {"Rek'Sai", 1},
+        {"Lissandra", 1}, {"Mordekaiser", 2}, {"Tahm Kench", 4}};
+    SetData set;
+    for (const auto& [name, cost] : pool) {
+        SetChampion c;
+        c.api = "T_" + name;
+        c.name = name;
+        c.name_en = name;
+        c.cost = cost;
+        set.champions.push_back(c);
+    }
+    NameMatcher matcher = build_champion_matcher(set);
+    TftProfile profile = make_builtin_profile("tft-16x9-virtual");
+    DemoTftArena arena(profile, 1920, 1080);
+    arena.set_champion_pool(pool);
+
+    int ok = 0, total = 0;
+    for (int roll = 0; roll < 3; ++roll) {
+        DecodedFrame frame;
+        arena.render_frame(frame, 0.016);
+        auto names = arena.shop_names();
+        for (int i = 0; i < kShopSlots && i < static_cast<int>(names.size()); ++i) {
+            ShopSlotReading r = read_shop_slot(ocr, matcher, extract_gray(frame, shop_name_rect(profile, i)));
+            ++total;
+            if (r.champion >= 0 && set.champions[r.champion].name == names[i]) ++ok;
+            else std::fprintf(stderr, "  OCR miss slot %d: '%s' read as '%s'\n", i + 1, names[i].c_str(), r.raw.c_str());
+        }
+        GestureRunner g(arena, false);
+        TftInputEngine in(arena, g, profile);
+        ViewportTransform vp;
+        vp.recompute(1920, 1080, 1920, 1080);
+        in.on_key(SDLK_d, 0, true, false, vp);
+    }
+    std::printf("Shop OCR on demo frames: %d/%d slots recognized\n", ok, total);
+    EXPECT_TRUE(ok * 10 >= total * 9); // >= 90%
+}
+
 } // namespace
 
 int main() {
@@ -352,6 +509,10 @@ int main() {
     test_viewport_and_profile_json();
     test_tft_input_and_gestures();
     test_demo_arena_integration();
+    test_fuzzy_matcher();
+    test_profile_regions();
+    test_set_data_and_comps();
+    test_shop_ocr_on_demo_frame();
 
     if (g_failures == 0) {
         std::printf("ALL TFTLINUX TESTS PASSED!\n");

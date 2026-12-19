@@ -10,7 +10,7 @@
   "bench_y_threshold": 0.67,
   "home_scout_index": 0,
   "points": {
-    "reroll":      { "x": 0.085, "y": 0.905, "key": "Space", "label": "Reroll" },
+    "reroll":      { "x": 0.085, "y": 0.905, "key": "D",     "label": "Reroll" },
     "buy_xp":      { "x": 0.085, "y": 0.785, "key": "F",     "label": "Buy XP" },
     "shop_toggle": { "x": 0.925, "y": 0.895, "key": "S",     "label": "Shop" },
     "shop_lock":   { "x": 0.855, "y": 0.735, "key": "A",     "label": "Lock" },
@@ -20,7 +20,7 @@
     "shop_3":      { "x": 0.495, "y": 0.875, "key": "3",     "label": "Shop 3" },
     "shop_4":      { "x": 0.630, "y": 0.875, "key": "4",     "label": "Shop 4" },
     "shop_5":      { "x": 0.765, "y": 0.875, "key": "5",     "label": "Shop 5" },
-    "home_board":  { "x": 0.945, "y": 0.165, "key": "H",     "label": "Home" },
+    "home_board":  { "x": 0.945, "y": 0.165, "key": "Space", "label": "Home" },
     "board_drop":  { "x": 0.500, "y": 0.500, "key": "W",     "label": "Board Drop" },
     "bench_drop":  { "x": 0.500, "y": 0.735, "key": "W",     "label": "Bench Drop" },
     "team_planner":{ "x": 0.820, "y": 0.065, "key": "T",     "label": "Planner" },

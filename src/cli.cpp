@@ -48,7 +48,10 @@ void print_usage(const char* prog) {
         "  setup       Download official scrcpy-server v5.1 (and optionally adb) with SHA-256 check\n"
         "  doctor      Run full environment, Wayland/PipeWire, GPU, ADB & phone diagnostics\n"
         "  wireless    Enable wireless ADB (USB->TCP/IP or Android 11+ pairing)\n"
-        "  profiles    List available calibration profiles and config paths\n\n"
+        "  profiles    List available calibration profiles and config paths\n"
+        "  data        Overlay data: 'data update' fetches the live set + icons from CommunityDragon,\n"
+        "              'data status' shows the cached set and loaded comps\n"
+        "  vision      Test the shop OCR on a capture: vision --image cap.png [--dump DIR]\n\n"
         "Display & Launch Options:\n"
         "  --virtual SPEC      Virtual display WxH/DPI (default: 1920x1080/240)\n"
         "  --1440p             Shortcut for --virtual 2560x1440/320\n"
@@ -84,6 +87,14 @@ void print_usage(const char* prog) {
         "  --port PORT         (wireless) TCP port for adb tcpip (default: 5555)\n"
         "  --pair IP:PORT      (wireless) Pair using Android 11+ Wireless Debugging\n"
         "  --code CODE         (wireless) 6-digit pairing code for --pair\n\n"
+        "Overlay Options:\n"
+        "  --no-overlay        Disable live shop reader and meta overlay (F3 panel)\n"
+        "  --ocr-langs L       Tesseract languages (default: spa+eng)\n"
+        "  --set MUTATOR       (data update) Force a set, e.g. TFTSet17 (default: auto)\n"
+        "  --lang LOCALE       (data update) CommunityDragon locale (default: es_es)\n"
+        "  --no-icons          (data update) Skip icon downloads\n"
+        "  --image PNG         (vision) Capture to analyze\n"
+        "  --dump DIR          (vision) Write crops and annotated.png\n\n"
         "Misc:\n"
         "  -v, --verbose       Verbose debug logging\n"
         "  -h, --help          Show this help\n"
@@ -120,6 +131,20 @@ CliParseResult parse_cli(int argc, char** argv) {
             i++;
         } else if (cmd == "profiles") {
             cfg.command = Command::Profiles;
+            i++;
+        } else if (cmd == "data") {
+            cfg.command = Command::Data;
+            i++;
+            if (i < argc && argv[i][0] != '-') {
+                cfg.data_action = argv[i++];
+                if (cfg.data_action != "update" && cfg.data_action != "status") {
+                    res.ok = false;
+                    res.error = "Unknown data action (use update or status): " + cfg.data_action;
+                    return res;
+                }
+            }
+        } else if (cmd == "vision") {
+            cfg.command = Command::Vision;
             i++;
         } else if (cmd == "help") {
             cfg.command = Command::Help;
@@ -262,6 +287,20 @@ CliParseResult parse_cli(int argc, char** argv) {
             cfg.pair_address = need_arg(arg);
         } else if (arg == "--code") {
             cfg.pair_code = need_arg(arg);
+        } else if (arg == "--no-overlay") {
+            cfg.overlay = false;
+        } else if (arg == "--ocr-langs") {
+            cfg.ocr_langs = need_arg(arg);
+        } else if (arg == "--set") {
+            cfg.set_mutator = need_arg(arg);
+        } else if (arg == "--lang") {
+            cfg.data_lang = need_arg(arg);
+        } else if (arg == "--no-icons") {
+            cfg.data_no_icons = true;
+        } else if (arg == "--image") {
+            cfg.vision_image = need_arg(arg);
+        } else if (arg == "--dump") {
+            cfg.vision_dump = need_arg(arg);
         } else if (arg == "--headless-verify") {
             cfg.demo_headless_verify = true;
         } else {

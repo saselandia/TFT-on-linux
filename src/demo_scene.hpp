@@ -11,7 +11,7 @@
 namespace tft {
 
 // Interactive offline 16:9 TFT Arena Simulator (implements ControlSink)
-// Lets users test Space/F/1-5/E/W/Q/R/H/Right-Click & F9 Calibrator without a phone plugged in!
+// Lets users test D/F/1-5/E/W/Q/R/Space/Right-Click & F9 Calibrator without a phone plugged in!
 class DemoTftArena : public ControlSink {
 public:
     explicit DemoTftArena(const TftProfile& profile, int width = 1920, int height = 1080);
@@ -35,6 +35,8 @@ public:
     bool send_resize_display(uint16_t width, uint16_t height) override;
 
     void update_profile_ref(const TftProfile& profile);
+    // Use real set champions (name, cost) for the shop so the OCR overlay can be tested offline
+    void set_champion_pool(const std::vector<std::pair<std::string, int>>& pool);
     void render_frame(DecodedFrame& out_frame, double dt_sec);
 
     // State getters for testing/inspection
@@ -42,6 +44,7 @@ public:
     int level() const;
     int active_board() const;
     int units_count() const;
+    std::vector<std::string> shop_names() const; // "" for bought cards
 
 private:
     struct Unit {
@@ -83,9 +86,10 @@ private:
     std::vector<ShopCard> shop_;
     int dragging_unit_idx_ = -1;
     uint64_t drag_pointer_id_ = 0;
-    std::string last_event_ = "Demo Arena ready — try Space, F, 1-5, hover unit + E (Sell) / W (Bench), Right-Click to walk!";
+    std::string last_event_ = "Demo Arena ready — try D, F, 1-5, hover unit + E (Sell) / W (Bench), Right-Click to walk!";
     uint64_t seq_ = 0;
     int reroll_seed_ = 1;
+    std::vector<std::pair<std::string, int>> pool_;
 };
 
 } // namespace tft
