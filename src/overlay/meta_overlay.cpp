@@ -1,6 +1,7 @@
 #include "overlay/meta_overlay.hpp"
 
 #include "log.hpp"
+#include "meta/augments.hpp"
 #include "meta/comps_update.hpp"
 #include "tft_input.hpp"
 #include "vision/fuzzy.hpp"
@@ -479,7 +480,7 @@ const Comp* MetaOverlayModel::active_comp() const {
 }
 
 bool MetaOverlayModel::wants_drawing() const {
-    if (panel_visible || !shop.orbs.empty()) return true;
+    if (panel_visible || !shop.orbs.empty() || !shop.augments.empty()) return true;
     if (!highlight_shop) return false;
     for (const auto& s : shop.slots) {
         if (s.champion < 0) continue;
@@ -514,6 +515,14 @@ void draw_meta_overlay(cairo_t* cr, const ViewportTransform& vp, const TftProfil
     double pulse = 0.5 + 0.5 * std::sin(t * 4.0);
     double scale = std::clamp(vp.dst_h / 1080.0, 0.75, 1.8);
     if (m.highlight_shop) draw_shop_highlights(cr, vp, profile, m, pulse, scale);
+    // Augment choice: tier badge above every recognized augment name
+    for (const auto& a : m.shop.augments) {
+        double x0, y0, x1, y1;
+        vp.norm_to_window(a.x, a.y, x0, y0);
+        vp.norm_to_window(a.x + a.w, a.y + a.h, x1, y1);
+        uint32_t c = a.tier == "S" ? 0xEF4444FFu : a.tier == "A" ? 0xF59E0BFFu : a.tier == "B" ? 0x22C55EFFu : 0x64748BFFu;
+        pill(cr, (x0 + x1) * 0.5, y0 - 16 * scale, "TIER " + a.tier, font("Sans Bold", 14 * scale), 0x0A1220EEu, c);
+    }
     // Loot orbs: pulsing ring so they are not forgotten on the board
     for (const auto& o : m.shop.orbs) {
         double cx, cy;
@@ -680,6 +689,9 @@ std::string MetaOverlayController::init(bool enabled, const std::string& ocr_lan
     }
     model_.set = &set_;
     model_.comps = &comps_;
+    auto aug = load_augment_tiers();
+    LOGI("overlay", "%zu augment tiers loaded", aug.size());
+    reader_.set_augment_tiers(std::move(aug));
     reader_.start(set_, ocr_langs);
     LOGI("overlay", "Loaded %s (%zu champions) and %zu comps from %s", set_.set_mutator.c_str(),
          set_.champions.size(), comps_.size(), from.empty() ? "(comps only)" : from.c_str());

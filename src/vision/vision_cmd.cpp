@@ -5,6 +5,7 @@
 
 #include "log.hpp"
 #include "meta/data_cmd.hpp"
+#include "meta/augments.hpp"
 #include "meta/set_data.hpp"
 #include "profile.hpp"
 #include "vision/game_phase.hpp"
@@ -127,6 +128,13 @@ int run_vision_cmd(const AppConfig& cfg) {
         std::printf("Stats: oro=%d nivel=%d xp=%d/%d ronda=%d-%d racha=%d\n", st.gold, st.level, st.xp, st.xp_max,
                     st.stage, st.round, st.streak);
         std::printf("Fase: %s\n", phase_label(phase_from_round(st.stage, st.round)));
+    }
+    {
+        auto tiers = load_augment_tiers();
+        for (const auto& a : find_augments(ocr, build_augment_matcher(tiers), tiers, extract_gray(frame, kAugmentBand),
+                                           kAugmentBand)) {
+            std::printf("  aumento \"%s\" tier %s en (%.3f, %.3f)\n", a.name.c_str(), a.tier.c_str(), a.x, a.y);
+        }
     }
     for (const auto& o : detect_orbs(downsample_rgb(frame, 480))) {
         std::printf("  orbe azul en (%.3f, %.3f) d=%.3f\n", o.x, o.y, o.diameter);

@@ -40,6 +40,7 @@ core_sources = files(
   'src/setup.cpp',
   'src/meta/set_data.cpp',
   'src/meta/comps.cpp',
+  'src/meta/augments.cpp',
   'src/meta/comps_update.cpp',
   'src/meta/data_cmd.cpp',
   'src/vision/fuzzy.cpp',
@@ -104,6 +105,10 @@ install_data(
 )
 install_subdir(
   'data/comps',
+  install_dir: get_option('datadir') / 'tft-linux',
+)
+install_subdir(
+  'data/augments',
   install_dir: get_option('datadir') / 'tft-linux',
 )
 install_data(

@@ -1,0 +1,1154 @@
+{
+ "_info": "Tiers de aumentos del Set 19. Tiers: PivotTFT parche 19.1 (19-dic-2026; B y C parciales). Nombres en español: MetaTFT (es) 19.2. Revisar con cada parche.",
+ "augments": [
+  {
+   "en": "Baron's Lair",
+   "tier": "S",
+   "es": "Guarida del Barón"
+  },
+  {
+   "en": "Booster Pack+",
+   "tier": "S"
+  },
+  {
+   "en": "Booster Pack++",
+   "tier": "S"
+  },
+  {
+   "en": "Branching Out",
+   "tier": "S"
+  },
+  {
+   "en": "Branching Out+",
+   "tier": "S",
+   "es": "Ramificación+"
+  },
+  {
+   "en": "Epic Rolldown",
+   "tier": "S",
+   "es": "Rerroleo Épico"
+  },
+  {
+   "en": "Frontline Foundation",
+   "tier": "S",
+   "es": "Cimientos de Línea Frontal"
+  },
+  {
+   "en": "Latent Forge",
+   "tier": "S",
+   "es": "Forja latente"
+  },
+  {
+   "en": "Level Up!",
+   "tier": "S",
+   "es": "¡Sube de nivel!"
+  },
+  {
+   "en": "Magic Roll",
+   "tier": "S",
+   "es": "Tirada Mágica"
+  },
+  {
+   "en": "Portable Forge",
+   "tier": "S",
+   "es": "Forja Portátil"
+  },
+  {
+   "en": "Rolling For Days",
+   "tier": "S",
+   "es": "Actualiza sin Parar"
+  },
+  {
+   "en": "Spreading Roots",
+   "tier": "S"
+  },
+  {
+   "en": "Spreading Roots+",
+   "tier": "S",
+   "es": "Raíces Propagadoras +"
+  },
+  {
+   "en": "Tactician's Kitchen",
+   "tier": "S",
+   "es": "Cocina de Estratega"
+  },
+  {
+   "en": "The Trait Tree",
+   "tier": "S"
+  },
+  {
+   "en": "The Trait Tree+",
+   "tier": "S",
+   "es": "El Árbol de Rasgos+"
+  },
+  {
+   "en": "4/4 Time",
+   "tier": "A"
+  },
+  {
+   "en": "Backline Blueprint",
+   "tier": "A",
+   "es": "Plano de Línea Trasera"
+  },
+  {
+   "en": "Band of Thieves",
+   "tier": "A",
+   "es": "Banda de Ladrones"
+  },
+  {
+   "en": "Band of Thieves II",
+   "tier": "A"
+  },
+  {
+   "en": "Band of Thieves II+",
+   "tier": "A"
+  },
+  {
+   "en": "Band of Thieves II++",
+   "tier": "A",
+   "es": "Banda de Ladrones II ++"
+  },
+  {
+   "en": "Beltsmith II",
+   "tier": "A"
+  },
+  {
+   "en": "Big Grab Bag",
+   "tier": "A",
+   "es": "Bolsa de Sorpresas grande"
+  },
+  {
+   "en": "Birthday Present",
+   "tier": "A",
+   "es": "Regalo de cumpleaños"
+  },
+  {
+   "en": "Birthday Reunion",
+   "tier": "A",
+   "es": "Reunión de Cumpleaños"
+  },
+  {
+   "en": "Bodyguard Training",
+   "tier": "A",
+   "es": "Entrenamiento de Guardaespaldas"
+  },
+  {
+   "en": "Booster Box",
+   "tier": "A"
+  },
+  {
+   "en": "Booster Pack",
+   "tier": "A",
+   "es": "Paquete de Mejora"
+  },
+  {
+   "en": "Capital Gains II",
+   "tier": "A"
+  },
+  {
+   "en": "Caretaker's Ally",
+   "tier": "A",
+   "es": "Alianza del Guardián"
+  },
+  {
+   "en": "Caretaker's Favor",
+   "tier": "A",
+   "es": "Favor del Guardián"
+  },
+  {
+   "en": "Carve a Path",
+   "tier": "A",
+   "es": "Ábrete Camino"
+  },
+  {
+   "en": "Champ Delivery",
+   "tier": "A"
+  },
+  {
+   "en": "Champ Delivery+",
+   "tier": "A"
+  },
+  {
+   "en": "Champ Delivery++",
+   "tier": "A"
+  },
+  {
+   "en": "Cluttered Mind",
+   "tier": "A",
+   "es": "Mente Saturada"
+  },
+  {
+   "en": "Commerce Core",
+   "tier": "A",
+   "es": "Núcleo Comercial"
+  },
+  {
+   "en": "Component Buffet",
+   "tier": "A",
+   "es": "Buffet de Componentes"
+  },
+  {
+   "en": "Cybernetic Implants",
+   "tier": "A",
+   "es": "Implantes Cibernéticos"
+  },
+  {
+   "en": "Cybernetic Uplink",
+   "tier": "A",
+   "es": "Enlace Cibernético"
+  },
+  {
+   "en": "Duo Queue",
+   "tier": "A",
+   "es": "Cola Dúo"
+  },
+  {
+   "en": "Exclusive Customization",
+   "tier": "A",
+   "es": "Personalización Exclusiva"
+  },
+  {
+   "en": "Expedition",
+   "tier": "A",
+   "es": "Expedición"
+  },
+  {
+   "en": "Forge A Friend",
+   "tier": "A",
+   "es": "Haciendo Amistades"
+  },
+  {
+   "en": "Forged In Strength",
+   "tier": "A",
+   "es": "Forjado en la Fortaleza"
+  },
+  {
+   "en": "Gain 28 Gold",
+   "tier": "A"
+  },
+  {
+   "en": "Gilded Steel",
+   "tier": "A",
+   "es": "Acero Dorado"
+  },
+  {
+   "en": "Gold Destiny",
+   "tier": "A",
+   "es": "Destino de Oro"
+  },
+  {
+   "en": "Gold Destiny+",
+   "tier": "A"
+  },
+  {
+   "en": "Golden Gamble",
+   "tier": "A"
+  },
+  {
+   "en": "Golden Gamble+",
+   "tier": "A"
+  },
+  {
+   "en": "Golden Gamble++",
+   "tier": "A",
+   "es": "Apuesta Dorada++"
+  },
+  {
+   "en": "Group Hug II",
+   "tier": "A",
+   "es": "Abrazo Grupal II"
+  },
+  {
+   "en": "Heartsteel Prismatic Tour",
+   "tier": "A"
+  },
+  {
+   "en": "Heartsteel Prismatic Tour+",
+   "tier": "A"
+  },
+  {
+   "en": "Heroic Grab Bag",
+   "tier": "A",
+   "es": "Bolsa de Sorpresas Heroica"
+  },
+  {
+   "en": "Heroic Grab Bag+",
+   "tier": "A"
+  },
+  {
+   "en": "Heroic Grab Bag++",
+   "tier": "A"
+  },
+  {
+   "en": "Hitmaker Crown",
+   "tier": "A"
+  },
+  {
+   "en": "Hold the Line",
+   "tier": "A",
+   "es": "Mantén la Posición"
+  },
+  {
+   "en": "Invested++",
+   "tier": "A"
+  },
+  {
+   "en": "Ionic Spark Prismatic Tour",
+   "tier": "A"
+  },
+  {
+   "en": "Ionic Spark Prismatic Tour+",
+   "tier": "A"
+  },
+  {
+   "en": "Iron Assets",
+   "tier": "A",
+   "es": "Recursos de Hierro"
+  },
+  {
+   "en": "It's Me, Baby",
+   "tier": "A"
+  },
+  {
+   "en": "Item Grab Bag",
+   "tier": "A",
+   "es": "Bolsa de Objetos"
+  },
+  {
+   "en": "K/DA Prismatic Tour",
+   "tier": "A"
+  },
+  {
+   "en": "K/DA Prismatic Tour+",
+   "tier": "A"
+  },
+  {
+   "en": "Kick Start",
+   "tier": "A",
+   "es": "Inicio Veloz"
+  },
+  {
+   "en": "Kingslayer",
+   "tier": "A",
+   "es": "Matarreyes"
+  },
+  {
+   "en": "Knowledge Download II",
+   "tier": "A"
+  },
+  {
+   "en": "Late Game Scaling",
+   "tier": "A",
+   "es": "Progresión en el Juego Tardío"
+  },
+  {
+   "en": "Late Game Specialist",
+   "tier": "A",
+   "es": "Especialista en el juego tardío"
+  },
+  {
+   "en": "Legion Of Threes",
+   "tier": "A",
+   "es": "Legión de Tres"
+  },
+  {
+   "en": "Living Forge",
+   "tier": "A",
+   "es": "Forja Viviente"
+  },
+  {
+   "en": "Max Build",
+   "tier": "A",
+   "es": "Armado máximo"
+  },
+  {
+   "en": "Missed Connections",
+   "tier": "A",
+   "es": "Conexiones Fallidas"
+  },
+  {
+   "en": "Money Hungry",
+   "tier": "A",
+   "es": "Avaricia"
+  },
+  {
+   "en": "Nesting Anvils",
+   "tier": "A"
+  },
+  {
+   "en": "Nesting Anvils+",
+   "tier": "A"
+  },
+  {
+   "en": "Pandora's Bench",
+   "tier": "A",
+   "es": "Banca de Pandora"
+  },
+  {
+   "en": "Partial Ascension",
+   "tier": "A",
+   "es": "Ascensión parcial"
+  },
+  {
+   "en": "Patience Is A Virtue",
+   "tier": "A",
+   "es": "La Paciencia es una Virtud"
+  },
+  {
+   "en": "Patient Study",
+   "tier": "A",
+   "es": "Estudio Paciente"
+  },
+  {
+   "en": "Pentakill Prismatic Tour",
+   "tier": "A"
+  },
+  {
+   "en": "Pentakill Prismatic Tour+",
+   "tier": "A"
+  },
+  {
+   "en": "Prismatic Destiny",
+   "tier": "A",
+   "es": "Destino Prismático"
+  },
+  {
+   "en": "Prismatic Ticket",
+   "tier": "A",
+   "es": "Boleto Prismático"
+  },
+  {
+   "en": "Quick Streaks",
+   "tier": "A"
+  },
+  {
+   "en": "Replication",
+   "tier": "A",
+   "es": "Réplica"
+  },
+  {
+   "en": "Salvage Bin",
+   "tier": "A",
+   "es": "Bote de Segunda Mano"
+  },
+  {
+   "en": "Seraphim's Staff",
+   "tier": "A",
+   "es": "Báculo del Serafín"
+  },
+  {
+   "en": "Shopping Spree",
+   "tier": "A",
+   "es": "Compras Compulsivas"
+  },
+  {
+   "en": "Silver Destiny",
+   "tier": "A",
+   "es": "Destino de Plata"
+  },
+  {
+   "en": "Silver Destiny+",
+   "tier": "A"
+  },
+  {
+   "en": "Silver Destiny++",
+   "tier": "A"
+  },
+  {
+   "en": "Slammin'+",
+   "tier": "A",
+   "es": "De Fiesta"
+  },
+  {
+   "en": "Slice of Life",
+   "tier": "A",
+   "es": "Fragmento de Vida"
+  },
+  {
+   "en": "Slightly Magic Roll",
+   "tier": "A",
+   "es": "Tirada Ligeramente Mágica"
+  },
+  {
+   "en": "Small Grab Bag",
+   "tier": "A",
+   "es": "Bolsa de Sorpresas Pequeña"
+  },
+  {
+   "en": "Spirit Of Redemption",
+   "tier": "A",
+   "es": "Espíritu de Redención"
+  },
+  {
+   "en": "Staffsmith",
+   "tier": "A",
+   "es": "Fabricante de Varas"
+  },
+  {
+   "en": "Staffsmith II",
+   "tier": "A"
+  },
+  {
+   "en": "Swordsmith",
+   "tier": "A",
+   "es": "Fabricante de Espadas"
+  },
+  {
+   "en": "Swordsmith II",
+   "tier": "A"
+  },
+  {
+   "en": "The Golden Dragon",
+   "tier": "A",
+   "es": "El Dragón Dorado"
+  },
+  {
+   "en": "Time Skip",
+   "tier": "A",
+   "es": "Salto Temporal"
+  },
+  {
+   "en": "Upward Mobility",
+   "tier": "A",
+   "es": "Trepador Social"
+  },
+  {
+   "en": "Worth the Wait",
+   "tier": "A",
+   "es": "Vale la Pena la Espera"
+  },
+  {
+   "en": "Worth the Wait II",
+   "tier": "A",
+   "es": "Vale la Pena la Espera II"
+  },
+  {
+   "en": "FOURcing",
+   "tier": "B"
+  },
+  {
+   "en": "Weight The Worth",
+   "tier": "B"
+  },
+  {
+   "en": "Advanced Loan",
+   "tier": "B"
+  },
+  {
+   "en": "Advanced Loan+",
+   "tier": "B"
+  },
+  {
+   "en": "All That Shimmers",
+   "tier": "B"
+  },
+  {
+   "en": "All That Shimmers+",
+   "tier": "B"
+  },
+  {
+   "en": "Tibbers! I Can't See the Stage",
+   "tier": "B"
+  },
+  {
+   "en": "Arcane Viktor-y",
+   "tier": "B"
+  },
+  {
+   "en": "Armed and Generous",
+   "tier": "B"
+  },
+  {
+   "en": "Ascension",
+   "tier": "B"
+  },
+  {
+   "en": "Big Solo",
+   "tier": "B"
+  },
+  {
+   "en": "Small Squad",
+   "tier": "B"
+  },
+  {
+   "en": "Stakeholder Management",
+   "tier": "B"
+  },
+  {
+   "en": "Stakeholder Management+",
+   "tier": "B"
+  },
+  {
+   "en": "Battle of the Bands",
+   "tier": "B"
+  },
+  {
+   "en": "Blind Box II",
+   "tier": "B"
+  },
+  {
+   "en": "Blind Box II+",
+   "tier": "B"
+  },
+  {
+   "en": "Bundle o' Shrooms II",
+   "tier": "B"
+  },
+  {
+   "en": "Calculated Loss",
+   "tier": "B"
+  },
+  {
+   "en": "Celestial Blessing II",
+   "tier": "B"
+  },
+  {
+   "en": "Chalice of Power",
+   "tier": "B"
+  },
+  {
+   "en": "Champion Airdrop",
+   "tier": "B"
+  },
+  {
+   "en": "Dance Party",
+   "tier": "B"
+  },
+  {
+   "en": "Immortalized in Theater",
+   "tier": "B"
+  },
+  {
+   "en": "Clear Mind",
+   "tier": "B"
+  },
+  {
+   "en": "Cognitive Overload",
+   "tier": "B"
+  },
+  {
+   "en": "Construct a Companion",
+   "tier": "B"
+  },
+  {
+   "en": "Cooking Pot",
+   "tier": "B"
+  },
+  {
+   "en": "Cry Me A River",
+   "tier": "B"
+  },
+  {
+   "en": "Deathbringer",
+   "tier": "B"
+  },
+  {
+   "en": "Rock All Nite",
+   "tier": "B"
+  },
+  {
+   "en": "Double Trouble",
+   "tier": "B"
+  },
+  {
+   "en": "Early Learnings",
+   "tier": "B"
+  },
+  {
+   "en": "Epoch",
+   "tier": "B"
+  },
+  {
+   "en": "Epoch+",
+   "tier": "B"
+  },
+  {
+   "en": "Fighter Flight II",
+   "tier": "B"
+  },
+  {
+   "en": "Gain 21 Gold",
+   "tier": "B"
+  },
+  {
+   "en": "Glass Cannon II",
+   "tier": "B"
+  },
+  {
+   "en": "reroll.exe",
+   "tier": "B"
+  },
+  {
+   "en": "Good FOURtune",
+   "tier": "B"
+  },
+  {
+   "en": "Hard Bargain",
+   "tier": "B"
+  },
+  {
+   "en": "Healing Orbs II",
+   "tier": "B"
+  },
+  {
+   "en": "Heart of Steel",
+   "tier": "B"
+  },
+  {
+   "en": "Infinity Protection",
+   "tier": "B"
+  },
+  {
+   "en": "Investment Strategy",
+   "tier": "B"
+  },
+  {
+   "en": "Forever Burning Brighter",
+   "tier": "B"
+  },
+  {
+   "en": "Light up the Sky",
+   "tier": "B"
+  },
+  {
+   "en": "Our Hearts Aligned",
+   "tier": "B"
+  },
+  {
+   "en": "Dig on This",
+   "tier": "B"
+  },
+  {
+   "en": "Rare Collection",
+   "tier": "B"
+  },
+  {
+   "en": "Arcanist Crown",
+   "tier": "B"
+  },
+  {
+   "en": "Choreographer Crown",
+   "tier": "B"
+  },
+  {
+   "en": "Rock Crown",
+   "tier": "B"
+  },
+  {
+   "en": "Heartsteel Crown",
+   "tier": "B"
+  },
+  {
+   "en": "Illbeats Crown",
+   "tier": "B"
+  },
+  {
+   "en": "Ionic Spark Crown",
+   "tier": "B"
+  },
+  {
+   "en": "Jazz Crown",
+   "tier": "B"
+  },
+  {
+   "en": "K/DA Crown",
+   "tier": "B"
+  },
+  {
+   "en": "Slayer Crown",
+   "tier": "B"
+  },
+  {
+   "en": "Beach Pop Crown",
+   "tier": "B"
+  },
+  {
+   "en": "Pentakill Crown",
+   "tier": "B"
+  },
+  {
+   "en": "Pyramid Scheme",
+   "tier": "B"
+  },
+  {
+   "en": "Renegade Crown",
+   "tier": "B"
+  },
+  {
+   "en": "Swiftstriker Crown",
+   "tier": "B"
+  },
+  {
+   "en": "True Damage Crown",
+   "tier": "B"
+  },
+  {
+   "en": "True Damage Prismatic Tour",
+   "tier": "B"
+  },
+  {
+   "en": "Classical Crown",
+   "tier": "B"
+  },
+  {
+   "en": "Management Track",
+   "tier": "B"
+  },
+  {
+   "en": "Management Track+",
+   "tier": "B"
+  },
+  {
+   "en": "Belt Overflow",
+   "tier": "B"
+  },
+  {
+   "en": "Buried Treasures III",
+   "tier": "B"
+  },
+  {
+   "en": "Call To Chaos",
+   "tier": "B"
+  },
+  {
+   "en": "Celestial Blessing III",
+   "tier": "B"
+  },
+  {
+   "en": "Cloning",
+   "tier": "B"
+  },
+  {
+   "en": "Comeback Story",
+   "tier": "B"
+  },
+  {
+   "en": "Component Quest",
+   "tier": "B"
+  },
+  {
+   "en": "Cursed Crown",
+   "tier": "B"
+  },
+  {
+   "en": "Deadlier Blades",
+   "tier": "B"
+  },
+  {
+   "en": "Deadlier Caps",
+   "tier": "B"
+  },
+  {
+   "en": "Expected Unexpectedness",
+   "tier": "B"
+  },
+  {
+   "en": "Flexible",
+   "tier": "B"
+  },
+  {
+   "en": "Giant and Mighty",
+   "tier": "B"
+  },
+  {
+   "en": "The Immortal Journey",
+   "tier": "B"
+  },
+  {
+   "en": "Hedge Fund",
+   "tier": "B"
+  },
+  {
+   "en": "Invested+",
+   "tier": "B"
+  },
+  {
+   "en": "Backup Bows",
+   "tier": "B"
+  },
+  {
+   "en": "Augmented Power",
+   "tier": "B"
+  },
+  {
+   "en": "Beltsmith",
+   "tier": "B"
+  },
+  {
+   "en": "Blind Box",
+   "tier": "B"
+  },
+  {
+   "en": "Blind Box+",
+   "tier": "B"
+  },
+  {
+   "en": "Blind Box++",
+   "tier": "B"
+  },
+  {
+   "en": "Boxing Lessons",
+   "tier": "B"
+  },
+  {
+   "en": "Bundle o' Shrooms",
+   "tier": "B"
+  },
+  {
+   "en": "Capital Gains",
+   "tier": "B"
+  },
+  {
+   "en": "Caster Apprentice",
+   "tier": "B"
+  },
+  {
+   "en": "Celestial Blessing",
+   "tier": "B"
+  },
+  {
+   "en": "Corrosion",
+   "tier": "B"
+  },
+  {
+   "en": "Crafted Crafting",
+   "tier": "B"
+  },
+  {
+   "en": "Crit Rune",
+   "tier": "B"
+  },
+  {
+   "en": "Crit Rune+",
+   "tier": "B"
+  },
+  {
+   "en": "Bite Marks",
+   "tier": "B"
+  },
+  {
+   "en": "Feeling Lucky",
+   "tier": "B"
+  },
+  {
+   "en": "Feeling Lucky+",
+   "tier": "B"
+  },
+  {
+   "en": "Fighter Apprentice",
+   "tier": "B"
+  },
+  {
+   "en": "Fighter Flight",
+   "tier": "B"
+  },
+  {
+   "en": "Find Your Center",
+   "tier": "B"
+  },
+  {
+   "en": "Flowing Tears",
+   "tier": "B"
+  },
+  {
+   "en": "Focused Fire",
+   "tier": "B"
+  },
+  {
+   "en": "Glass Cannon",
+   "tier": "B"
+  },
+  {
+   "en": "Group Hug",
+   "tier": "B"
+  },
+  {
+   "en": "Arcanist Circlet",
+   "tier": "C"
+  },
+  {
+   "en": "Choreographer Circlet",
+   "tier": "C"
+  },
+  {
+   "en": "Rock Circlet",
+   "tier": "C"
+  },
+  {
+   "en": "Heartsteel Circlet",
+   "tier": "C"
+  },
+  {
+   "en": "Hitmaker Circlet",
+   "tier": "C"
+  },
+  {
+   "en": "Illbeats Circlet",
+   "tier": "C"
+  },
+  {
+   "en": "Ionic Spark Circlet",
+   "tier": "C"
+  },
+  {
+   "en": "Jazz Circlet",
+   "tier": "C"
+  },
+  {
+   "en": "K/DA Circlet",
+   "tier": "C"
+  },
+  {
+   "en": "Manager Circlet",
+   "tier": "C"
+  },
+  {
+   "en": "Slayer Circlet",
+   "tier": "C"
+  },
+  {
+   "en": "Beach Pop Circlet",
+   "tier": "C"
+  },
+  {
+   "en": "Pentakill Circlet",
+   "tier": "C"
+  },
+  {
+   "en": "Renegade Circlet",
+   "tier": "C"
+  },
+  {
+   "en": "Swiftstriker Circlet",
+   "tier": "C"
+  },
+  {
+   "en": "True Damage Circlet",
+   "tier": "C"
+  },
+  {
+   "en": "Classical Circlet",
+   "tier": "C"
+  },
+  {
+   "en": "Build A Bud",
+   "tier": "C"
+  },
+  {
+   "en": "Cheat Code III",
+   "tier": "C"
+  },
+  {
+   "en": "Duplicator Deal",
+   "tier": "C"
+  },
+  {
+   "en": "The Golden Egg",
+   "tier": "C"
+  },
+  {
+   "en": "Hard Commit",
+   "tier": "C"
+  },
+  {
+   "en": "Investment Strategy II",
+   "tier": "C"
+  },
+  {
+   "en": "Min-Max",
+   "tier": "C"
+  },
+  {
+   "en": "Pandora's Box",
+   "tier": "C"
+  },
+  {
+   "en": "Aim High",
+   "tier": "C"
+  },
+  {
+   "en": "Armor Stand",
+   "tier": "C"
+  },
+  {
+   "en": "Bonus Gifts",
+   "tier": "C"
+  },
+  {
+   "en": "Bonus Gifts+",
+   "tier": "C"
+  },
+  {
+   "en": "Cheat Code II",
+   "tier": "C"
+  },
+  {
+   "en": "Electrocharge II",
+   "tier": "C"
+  },
+  {
+   "en": "Hustler",
+   "tier": "C"
+  },
+  {
+   "en": "Sacrificial Dummy",
+   "tier": "C"
+  },
+  {
+   "en": "Pilfer",
+   "tier": "C"
+  },
+  {
+   "en": "Piñata",
+   "tier": "C"
+  },
+  {
+   "en": "Solo Leveling",
+   "tier": "C"
+  },
+  {
+   "en": "Zz'Rot Portal",
+   "tier": "C"
+  },
+  {
+   "en": "Strange Duet II",
+   "tier": "C"
+  },
+  {
+   "en": "Called Shot",
+   "tier": "C"
+  },
+  {
+   "en": "Cheat Code",
+   "tier": "C"
+  },
+  {
+   "en": "Dummify",
+   "tier": "C"
+  },
+  {
+   "en": "Electrocharge",
+   "tier": "C"
+  },
+  {
+   "en": "Extra Buckles",
+   "tier": "C"
+  },
+  {
+   "en": "Future Focused",
+   "tier": "C"
+  },
+  {
+   "en": "Good For Something",
+   "tier": "C"
+  },
+  {
+   "en": "Healing Orbs",
+   "tier": "C"
+  },
+  {
+   "en": "Strange Duet",
+   "tier": "C"
+  }
+ ]
+}

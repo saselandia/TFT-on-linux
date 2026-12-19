@@ -226,6 +226,52 @@ std::vector<std::string> read_card_traits(OcrEngine& ocr, const std::array<GrayI
     return out;
 }
 
+std::vector<AugmentHit> find_augments(OcrEngine& ocr, const NameMatcher& matcher,
+                                      const std::vector<AugmentTier>& tiers, const GrayImage& band,
+                                      const NormRect& br) {
+    std::vector<AugmentHit> hits;
+    if (band.empty() || matcher.empty()) return hits;
+    auto lines = ocr.read_sparse_lines(band);
+    auto to_hit = [&](int idx, int x, int y, int w, int h) {
+        AugmentHit a;
+        a.name = tiers[static_cast<size_t>(idx)].display();
+        a.tier = tiers[static_cast<size_t>(idx)].tier;
+        a.x = br.x + br.w * x / band.w;
+        a.y = br.y + br.h * y / band.h;
+        a.w = br.w * w / band.w;
+        a.h = br.h * h / band.h;
+        return a;
+    };
+    std::vector<bool> used(lines.size(), false);
+    for (size_t i = 0; i < lines.size(); ++i) {
+        if (used[i] || normalize_for_match(lines[i].text).size() < 4) continue;
+        NameMatch best = matcher.match(lines[i].text, 0.80);
+        int bx = lines[i].x, by = lines[i].y, bw = lines[i].w, bh = lines[i].h;
+        // Wrapped names: join with the next line just below that overlaps horizontally
+        for (size_t j = 0; j < lines.size(); ++j) {
+            if (j == i || used[j]) continue;
+            const auto& a = lines[i];
+            const auto& b = lines[j];
+            bool below = b.y > a.y && b.y - (a.y + a.h) < a.h;
+            bool overlap = b.x < a.x + a.w && a.x < b.x + b.w;
+            if (!below || !overlap) continue;
+            NameMatch m2 = matcher.match(a.text + " " + b.text, 0.80);
+            if (m2.score > best.score) {
+                best = m2;
+                bx = std::min(a.x, b.x);
+                bw = std::max(a.x + a.w, b.x + b.w) - bx;
+                bh = b.y + b.h - a.y;
+                used[j] = true;
+            }
+        }
+        if (best.index < 0) continue;
+        bool dup = false;
+        for (const auto& h : hits) dup |= h.name == tiers[static_cast<size_t>(best.index)].display();
+        if (!dup) hits.push_back(to_hit(best.index, bx, by, bw, bh));
+    }
+    return hits;
+}
+
 ShopReader::~ShopReader() {
     stop();
 }
@@ -233,6 +279,7 @@ ShopReader::~ShopReader() {
 void ShopReader::start(const SetData& set, const std::string& langs, bool learn) {
     stop();
     matcher_ = build_champion_matcher(set);
+    augment_matcher_ = build_augment_matcher(augment_tiers_);
     base_champions_ = set.champions.size();
     learn_ = learn;
     sightings_.clear();
@@ -312,6 +359,25 @@ void ShopReader::feed(const DecodedFrame& frame, const TftProfile& profile) {
         }
     }
 
+    // Augment rounds (2-1, 3-2, 4-2): sparse OCR of the cards area every 2 s
+    bool augment_round = false;
+    {
+        std::lock_guard<std::mutex> lk(mu_);
+        augment_round = phase_from_round(snap_.stats.stage, snap_.stats.round) == GamePhase::Augment;
+        if (!augment_round && !snap_.augments.empty()) {
+            snap_.augments.clear();
+            snap_.version++;
+        }
+    }
+    if (augment_round && !augment_tiers_.empty() &&
+        std::chrono::duration<double>(now - last_augment_sample_).count() >= 2.0) {
+        last_augment_sample_ = now;
+        Job j;
+        j.slot = 400;
+        j.crop = extract_gray(frame, kAugmentBand);
+        jobs.push_back(std::move(j));
+    }
+
     if (std::chrono::duration<double>(now - last_orb_sample_).count() >= 1.0) {
         last_orb_sample_ = now;
         Job j;
@@ -378,6 +444,13 @@ void ShopReader::worker_loop(std::string langs) {
             pending_.erase(it);
         }
 
+        if (job.slot == 400) {
+            auto hits = find_augments(ocr, augment_matcher_, augment_tiers_, job.crop, kAugmentBand);
+            std::lock_guard<std::mutex> lk(mu_);
+            snap_.augments = std::move(hits);
+            snap_.version++;
+            continue;
+        }
         if (job.slot == 300) {
             auto orbs = detect_orbs(job.rgb);
             std::lock_guard<std::mutex> lk(mu_);

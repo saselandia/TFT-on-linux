@@ -1,5 +1,6 @@
 #pragma once
 
+#include "meta/augments.hpp"
 #include "meta/set_data.hpp"
 #include "profile.hpp"
 #include "video_decoder.hpp"
@@ -57,12 +58,29 @@ struct LearnedChampion {
 // Trait names printed on the card (localized, as the client shows them)
 using ChampionTraits = std::map<int, std::vector<std::string>>;
 
+// An augment name read on the augment-choice screen, with its tier (S/A/B/C)
+struct AugmentHit {
+    std::string name;
+    std::string tier;
+    double x = 0, y = 0, w = 0, h = 0; // normalized frame rect of the text line
+};
+
+// Area searched for augment names (the three cards sit in the middle of the screen)
+constexpr NormRect kAugmentBand{0.08, 0.12, 0.84, 0.74};
+
+// Sparse OCR of `band` (a crop of `band_rect`) + fuzzy match against the tier list. Lines are also
+// tried joined with the line below (long names wrap on the cards).
+std::vector<AugmentHit> find_augments(OcrEngine& ocr, const NameMatcher& matcher,
+                                      const std::vector<AugmentTier>& tiers, const GrayImage& band,
+                                      const NormRect& band_rect);
+
 struct ShopSnapshot {
     std::array<ShopSlotReading, kShopSlots> slots{};
     HudStats stats;
     std::vector<LearnedChampion> learned; // indices start at the set size passed to start()
     ChampionTraits card_traits;           // champion index -> traits read from its shop card
     std::vector<OrbHit> orbs;             // blue loot orbs on the board (Phase 3)
+    std::vector<AugmentHit> augments;     // augment choice screen: names + tiers
     uint64_t version = 0;   // bumps whenever any slot, stat or learned name changes
     uint64_t ocr_runs = 0;
     bool ocr_ready = false;
@@ -102,6 +120,8 @@ public:
 
     // learn: accept unknown but clean names as new champions (indices from set.champions.size())
     void start(const SetData& set, const std::string& langs = "spa+eng", bool learn = true);
+    // Augment tier list used during augment rounds (call before start())
+    void set_augment_tiers(std::vector<AugmentTier> tiers) { augment_tiers_ = std::move(tiers); }
     void stop();
     bool running() const { return worker_.joinable(); }
 
@@ -124,6 +144,8 @@ private:
     void learn_name(ShopSlotReading& r);
 
     NameMatcher matcher_;
+    std::vector<AugmentTier> augment_tiers_;
+    NameMatcher augment_matcher_;
     size_t base_champions_ = 0;
     bool learn_ = true;
     std::map<std::string, int> sightings_; // worker only: normalized name -> clean reads
@@ -140,6 +162,7 @@ private:
     std::chrono::steady_clock::time_point last_sample_{};
     std::chrono::steady_clock::time_point last_stats_sample_{};
     std::chrono::steady_clock::time_point last_orb_sample_{};
+    std::chrono::steady_clock::time_point last_augment_sample_{};
     std::chrono::steady_clock::time_point rescan_at_{};
     bool rescan_requested_ = false;
     std::array<std::vector<uint8_t>, kShopSlots> prev_sig_{};

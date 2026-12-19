@@ -2,6 +2,7 @@
 #include "demo_scene.hpp"
 #include "gesture_runner.hpp"
 #include "profile.hpp"
+#include "meta/augments.hpp"
 #include "meta/comps.hpp"
 #include "meta/set_data.hpp"
 #include "protocol.hpp"
@@ -739,6 +740,66 @@ void test_phase3() {
     EXPECT_EQ(draw_board(false).size(), static_cast<size_t>(0)); // blue blob without "?" is not an orb
 }
 
+// Augment tiers: synthetic choice screen with three card titles (one wraps on two lines)
+void test_augment_tiers() {
+    std::vector<AugmentTier> tiers;
+    std::string err;
+    EXPECT_TRUE(parse_augments_json(R"({"augments":[
+        {"en":"Portable Forge","es":"Forja Portátil","tier":"S"},
+        {"en":"Kingslayer","es":"Matarreyes","tier":"A"},
+        {"en":"Late Game Specialist","es":"Especialista en el juego tardío","tier":"A"},
+        {"en":"Cheat Code","tier":"C"}]})", tiers, &err));
+    EXPECT_EQ(tiers.size(), static_cast<size_t>(4));
+    NameMatcher m = build_augment_matcher(tiers);
+    EXPECT_EQ(m.match("Forja Portatil").index, 0);
+    EXPECT_EQ(m.match("Cheat Code").index, 3);
+
+    OcrEngine ocr;
+    if (!ocr.init("spa+eng", {}, nullptr)) {
+        std::printf("SKIP augment OCR test\n");
+        return;
+    }
+    cairo_surface_t* s = cairo_image_surface_create(CAIRO_FORMAT_ARGB32, 1600, 900);
+    cairo_t* cr = cairo_create(s);
+    cairo_set_source_rgb(cr, 0.07, 0.09, 0.14);
+    cairo_paint(cr);
+    cairo_select_font_face(cr, "Sans", CAIRO_FONT_SLANT_NORMAL, CAIRO_FONT_WEIGHT_BOLD);
+    cairo_set_font_size(cr, 30);
+    cairo_set_source_rgb(cr, 0.95, 0.92, 0.85);
+    cairo_move_to(cr, 250, 400);
+    cairo_show_text(cr, "Forja Portátil");
+    cairo_move_to(cr, 700, 400);
+    cairo_show_text(cr, "Matarreyes");
+    cairo_move_to(cr, 1100, 400);
+    cairo_show_text(cr, "Especialista en el");
+    cairo_move_to(cr, 1100, 440);
+    cairo_show_text(cr, "juego tardío");
+    cairo_set_font_size(cr, 20);
+    cairo_move_to(cr, 250, 470);
+    cairo_show_text(cr, "Obtienes un yunque de objetos");
+    cairo_destroy(cr);
+    namespace fs = std::filesystem;
+    fs::path png = fs::temp_directory_path() / ("tft-aug-" + std::to_string(::getpid()) + ".png");
+    cairo_surface_write_to_png(s, png.c_str());
+    cairo_surface_destroy(s);
+    DecodedFrame f;
+    EXPECT_TRUE(load_png_as_frame(png.string(), f));
+    fs::remove(png);
+    auto hits = find_augments(ocr, m, tiers, extract_gray(f, kAugmentBand), kAugmentBand);
+    std::string found;
+    for (const auto& h : hits) found += h.name + "=" + h.tier + " ";
+    std::printf("Augments on synthetic screen: %s\n", found.c_str());
+    EXPECT_EQ(hits.size(), static_cast<size_t>(3));
+    bool forge = false, long_name = false;
+    for (const auto& h : hits) {
+        if (h.name == "Forja Portátil" && h.tier == "S") forge = true;
+        if (h.name == "Especialista en el juego tardío") long_name = true;
+        EXPECT_TRUE(h.x > 0.1 && h.x < 0.9 && h.y > 0.3 && h.y < 0.6);
+    }
+    EXPECT_TRUE(forge);
+    EXPECT_TRUE(long_name);
+}
+
 } // namespace
 
 int main() {
@@ -753,6 +814,7 @@ int main() {
     test_shop_ocr_on_demo_frame();
     test_vision_phase2();
     test_phase3();
+    test_augment_tiers();
 
     if (g_failures == 0) {
         std::printf("ALL TFTLINUX TESTS PASSED!\n");

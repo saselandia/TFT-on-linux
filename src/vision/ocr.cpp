@@ -5,6 +5,9 @@
 #ifdef TFT_HAVE_TESSERACT
 #include <leptonica/allheaders.h>
 #include <tesseract/baseapi.h>
+#include <tesseract/resultiterator.h>
+
+#include <memory>
 #endif
 
 namespace tft {
@@ -57,6 +60,39 @@ std::string OcrEngine::read_line(const GrayImage& img, int* confidence) {
     return first == std::string::npos ? std::string{} : out.substr(first);
 }
 
+std::vector<OcrEngine::Line> OcrEngine::read_sparse_lines(const GrayImage& img) {
+    std::vector<Line> out;
+    if (!ready() || img.empty()) return out;
+    auto& api = impl_->api;
+    api.SetPageSegMode(tesseract::PSM_SPARSE_TEXT);
+    api.SetImage(img.px.data(), img.w, img.h, 1, img.w);
+    if (api.Recognize(nullptr) == 0) {
+        std::unique_ptr<tesseract::ResultIterator> it(api.GetIterator());
+        if (it) {
+            do {
+                char* txt = it->GetUTF8Text(tesseract::RIL_TEXTLINE);
+                if (!txt) continue;
+                Line l;
+                l.text = txt;
+                delete[] txt;
+                while (!l.text.empty() && (l.text.back() == '\n' || l.text.back() == ' ')) l.text.pop_back();
+                l.confidence = static_cast<int>(it->Confidence(tesseract::RIL_TEXTLINE));
+                int x0, y0, x1, y1;
+                if (it->BoundingBox(tesseract::RIL_TEXTLINE, &x0, &y0, &x1, &y1)) {
+                    l.x = x0;
+                    l.y = y0;
+                    l.w = x1 - x0;
+                    l.h = y1 - y0;
+                }
+                if (!l.text.empty()) out.push_back(std::move(l));
+            } while (it->Next(tesseract::RIL_TEXTLINE));
+        }
+    }
+    api.Clear();
+    api.SetPageSegMode(tesseract::PSM_SINGLE_LINE);
+    return out;
+}
+
 void OcrEngine::set_whitelist(const std::string& chars) {
     if (ready()) impl_->api.SetVariable("tessedit_char_whitelist", chars.c_str());
 }
@@ -64,6 +100,8 @@ void OcrEngine::set_whitelist(const std::string& chars) {
 #else // !TFT_HAVE_TESSERACT
 
 void OcrEngine::set_whitelist(const std::string&) {}
+
+std::vector<OcrEngine::Line> OcrEngine::read_sparse_lines(const GrayImage&) { return {}; }
 
 struct OcrEngine::Impl {};
 

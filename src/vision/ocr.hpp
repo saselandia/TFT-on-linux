@@ -4,6 +4,7 @@
 
 #include <memory>
 #include <string>
+#include <vector>
 
 namespace tft {
 
@@ -24,6 +25,14 @@ public:
 
     // Expects an image already passed through prepare_for_ocr(). Returns trimmed UTF-8 text.
     std::string read_line(const GrayImage& img, int* confidence = nullptr);
+
+    // Sparse text (PSM 11): every text line found anywhere in the image, with its box in pixels
+    struct Line {
+        std::string text;
+        int confidence = 0;
+        int x = 0, y = 0, w = 0, h = 0;
+    };
+    std::vector<Line> read_sparse_lines(const GrayImage& img);
 
     // Restricts recognized glyphs (e.g. "0123456789/-" for gold, level, XP and round counters)
     void set_whitelist(const std::string& chars);
