@@ -97,6 +97,7 @@ install_data(
   'profiles/tft-16x9-virtual.json',
   'profiles/tft-20x9-phone.json',
   'profiles/tft-16x10-tablet.json',
+  'profiles/tft-mobile-compact.json',
   install_dir: get_option('datadir') / 'tft-linux' / 'profiles',
 )
 install_subdir(

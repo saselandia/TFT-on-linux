@@ -66,3 +66,13 @@ Oro, nivel, ronda y rasgos por OCR; seguimiento de banquillo y tablero (compras 
 ## Tamaño de la interfaz de TFT
 
 La densidad de la pantalla virtual decide lo grande que se ve la interfaz de TFT (tienda, botones). Con `--dpi` se reduce, por ejemplo `tft-linux play --1440p --dpi 240` (por defecto son 320). Si la cambias, vuelve a calibrar los botones con `F9` y los recortes del OCR, porque la tienda cambia de posición y de tamaño. Lo más cómodo es guardar un perfil aparte para cada densidad.
+
+### Tienda más pequeña: `--compact`
+
+TFT Mobile no hace caso a la densidad (`--dpi`) y escala toda la interfaz con la resolución. Pero si la pantalla es **exactamente** 16:9 (1920x1080, 2560x1440…) cree que es un móvil y pone la tienda gigante. Con un tamaño apenas descuadrado usa una interfaz más pequeña, sin cambiar el tamaño de las unidades (truco documentado para Waydroid con `wm size 1920x1085`).
+
+```bash
+tft-linux play --compact --fullscreen   # 2560x1448 + perfil tft-mobile-compact
+```
+
+La tienda sigue arriba: su posición la decide el juego.
