@@ -2,13 +2,27 @@
 
 #include "log.hpp"
 
+#include <cctype>
+#include <cmath>
+
 namespace tft {
 
 namespace {
 
 constexpr double kSampleIntervalSec = 0.12;
+constexpr double kStatsIntervalSec = 0.5;
 constexpr double kStableDistance = 3.0;  // strip stopped animating
 constexpr double kChangedDistance = 7.0; // strip differs from last OCR'd content
+constexpr int kLearnSightings = 2;       // clean reads before an unknown name becomes a champion
+constexpr const char* kDigits = "0123456789/-";
+
+int to_int(const std::string& s) {
+    try {
+        return std::stoi(s);
+    } catch (...) {
+        return -1;
+    }
+}
 
 } // namespace
 
@@ -16,14 +30,66 @@ NameMatcher build_champion_matcher(const SetData& set) {
     NameMatcher m;
     for (size_t i = 0; i < set.champions.size(); ++i) {
         m.add(static_cast<int>(i), set.champions[i].name);
-        m.add(static_cast<int>(i), set.champions[i].name_en);
+        if (!set.champions[i].name_en.empty()) m.add(static_cast<int>(i), set.champions[i].name_en);
     }
     return m;
+}
+
+bool plausible_champion_name(const std::string& raw, int confidence) {
+    if (confidence < 88 || raw.empty()) return false;
+    if (!std::isupper(static_cast<unsigned char>(raw[0]))) return false;
+    int words = 1;
+    for (size_t i = 0; i < raw.size(); ++i) {
+        unsigned char c = static_cast<unsigned char>(raw[i]);
+        if (c >= 0x80) continue; // accented letters (UTF-8 continuation/lead bytes)
+        if (std::isalpha(c) || c == '\'' || c == '.') continue;
+        if (c == ' ') {
+            if (i + 1 >= raw.size() || raw[i + 1] == ' ') return false;
+            ++words;
+            continue;
+        }
+        return false; // digits, punctuation, OCR garbage
+    }
+    std::string n = normalize_for_match(raw);
+    return words <= 3 && n.size() >= 3 && n.size() <= 16;
+}
+
+bool is_blank_banner(const GrayImage& crop) {
+    if (crop.empty()) return false;
+    double sum = 0, sq = 0;
+    for (uint8_t v : crop.px) {
+        sum += v;
+        sq += static_cast<double>(v) * v;
+    }
+    double n = static_cast<double>(crop.px.size());
+    double mean = sum / n;
+    double sd = std::sqrt(std::max(0.0, sq / n - mean * mean));
+    return mean < 28.0 && sd < 16.0;
+}
+
+int parse_counter(const std::string& text, int& a, int& b) {
+    a = b = -1;
+    std::string cur;
+    int found = 0;
+    auto flush = [&] {
+        if (cur.empty() || found >= 2) return;
+        int v = to_int(cur);
+        if (v >= 0) (found == 0 ? a : b) = v, ++found;
+        cur.clear();
+    };
+    for (char c : text) {
+        if (std::isdigit(static_cast<unsigned char>(c))) cur += c;
+        else flush();
+    }
+    flush();
+    return found;
 }
 
 ShopSlotReading read_shop_slot(OcrEngine& ocr, const NameMatcher& matcher, const GrayImage& crop,
                                GrayImage* prepared_out) {
     ShopSlotReading r;
+    r.blank = is_blank_banner(crop);
+    if (r.blank) return r;
     GrayImage prep = prepare_for_ocr(crop);
     r.raw = ocr.read_line(prep, &r.confidence);
     NameMatch m = matcher.match(r.raw);
@@ -33,13 +99,52 @@ ShopSlotReading read_shop_slot(OcrEngine& ocr, const NameMatcher& matcher, const
     return r;
 }
 
+int read_cost(OcrEngine& digits, const GrayImage& crop) {
+    if (crop.empty() || is_blank_banner(crop)) return 0;
+    int conf = 0;
+    std::string t = digits.read_line(prepare_for_ocr(crop), &conf);
+    int a, b;
+    if (conf < 60 || parse_counter(t, a, b) != 1) return 0;
+    return (a >= 1 && a <= 7) ? a : 0;
+}
+
+bool read_stat_region(OcrEngine& digits, const std::string& id, const GrayImage& crop, HudStats& st,
+                      std::string* raw_out) {
+    if (crop.empty()) return false;
+    int conf = 0;
+    std::string t = digits.read_line(prepare_for_ocr(crop), &conf);
+    if (raw_out) *raw_out = t;
+    if (conf < 55) return false;
+    int a, b;
+    int n = parse_counter(t, a, b);
+    if (id == "gold" && n == 1 && a <= 999) {
+        st.gold = a;
+    } else if (id == "level" && n == 1 && a >= 1 && a <= 10) {
+        st.level = a;
+    } else if (id == "xp" && n == 2 && b > 0 && b <= 200 && a <= b) {
+        st.xp = a;
+        st.xp_max = b;
+    } else if (id == "round" && n == 2 && a >= 1 && a <= 9 && b >= 1 && b <= 7) {
+        st.stage = a;
+        st.round = b;
+    } else if (id == "streak" && n == 1 && a <= 30) {
+        st.streak = a;
+    } else {
+        return false;
+    }
+    return true;
+}
+
 ShopReader::~ShopReader() {
     stop();
 }
 
-void ShopReader::start(const SetData& set, const std::string& langs) {
+void ShopReader::start(const SetData& set, const std::string& langs, bool learn) {
     stop();
     matcher_ = build_champion_matcher(set);
+    base_champions_ = set.champions.size();
+    learn_ = learn;
+    sightings_.clear();
     stop_.store(false);
     {
         std::lock_guard<std::mutex> lk(mu_);
@@ -49,13 +154,9 @@ void ShopReader::start(const SetData& set, const std::string& langs) {
     }
     for (auto& s : prev_sig_) s.clear();
     for (auto& s : ocr_sig_) s.clear();
-    if (!OcrEngine::compiled_in() || matcher_.empty()) {
-        if (matcher_.empty()) {
-            std::lock_guard<std::mutex> lk(mu_);
-            snap_.status = "Sin datos del set (tft-linux data update)";
-        }
-        return;
-    }
+    for (auto& s : stat_prev_sig_) s.clear();
+    for (auto& s : stat_ocr_sig_) s.clear();
+    if (!OcrEngine::compiled_in()) return;
     worker_ = std::thread(&ShopReader::worker_loop, this, langs);
 }
 
@@ -87,11 +188,37 @@ void ShopReader::feed(const DecodedFrame& frame, const TftProfile& profile) {
         bool changed = ocr_sig_[i].empty() || signature_distance(sig, ocr_sig_[i]) > kChangedDistance;
         prev_sig_[i] = sig;
         if (stable && (changed || forced)) {
-            ocr_sig_[i] = sig;
-            jobs.push_back({i, std::move(crop), std::move(sig)});
+            ocr_sig_[i] = std::move(sig);
+            Job j;
+            j.slot = i;
+            j.crop = std::move(crop);
+            j.cost_crop = extract_gray(frame, shop_cost_rect(profile, i));
+            jobs.push_back(std::move(j));
         }
     }
     if (forced) rescan_requested_ = false;
+
+    if (std::chrono::duration<double>(now - last_stats_sample_).count() >= kStatsIntervalSec) {
+        last_stats_sample_ = now;
+        for (size_t k = 0; k < kStatRegions.size(); ++k) {
+            NormRect r = profile_region(profile, kStatRegions[k]);
+            if (!r.valid()) continue;
+            GrayImage crop = extract_gray(frame, r);
+            if (crop.empty()) continue;
+            auto sig = region_signature(crop);
+            bool stable = !stat_prev_sig_[k].empty() && signature_distance(sig, stat_prev_sig_[k]) < kStableDistance;
+            bool changed = stat_ocr_sig_[k].empty() || signature_distance(sig, stat_ocr_sig_[k]) > 4.0;
+            stat_prev_sig_[k] = sig;
+            if (stable && changed) {
+                stat_ocr_sig_[k] = std::move(sig);
+                Job j;
+                j.slot = 100 + static_cast<int>(k);
+                j.crop = std::move(crop);
+                jobs.push_back(std::move(j));
+            }
+        }
+    }
+
     if (jobs.empty()) return;
     {
         std::lock_guard<std::mutex> lk(mu_);
@@ -105,10 +232,27 @@ ShopSnapshot ShopReader::snapshot() const {
     return snap_;
 }
 
+void ShopReader::learn_name(ShopSlotReading& r) {
+    if (!learn_ || r.champion >= 0 || !plausible_champion_name(r.raw, r.confidence)) return;
+    std::string key = normalize_for_match(r.raw);
+    if (++sightings_[key] < kLearnSightings) return;
+    std::lock_guard<std::mutex> lk(mu_);
+    int idx = static_cast<int>(base_champions_ + snap_.learned.size());
+    snap_.learned.push_back({r.raw, r.cost});
+    matcher_.add(idx, r.raw);
+    r.champion = idx;
+    r.score = 1.0;
+    sightings_.erase(key);
+    LOGI("vision", "Learned new champion name '%s' (cost %d)", r.raw.c_str(), r.cost);
+}
+
 void ShopReader::worker_loop(std::string langs) {
     OcrEngine ocr;
+    OcrEngine digits;
     std::string err;
     bool ok = ocr.init(langs, {}, &err);
+    bool digits_ok = ok && digits.init("eng", {}, nullptr);
+    if (digits_ok) digits.set_whitelist(kDigits);
     {
         std::lock_guard<std::mutex> lk(mu_);
         snap_.ocr_ready = ok;
@@ -131,12 +275,38 @@ void ShopReader::worker_loop(std::string langs) {
             job = std::move(it->second);
             pending_.erase(it);
         }
-        ShopSlotReading r = read_shop_slot(ocr, matcher_, job.crop);
-        LOGD("vision", "shop_%d: '%s' -> %d (%.2f, conf %d)", job.slot + 1, r.raw.c_str(),
-             r.champion, r.score, r.confidence);
+
+        if (job.slot >= 100) {
+            if (!digits_ok) continue;
+            const std::string id = kStatRegions[static_cast<size_t>(job.slot - 100)];
+            HudStats st;
+            {
+                std::lock_guard<std::mutex> lk(mu_);
+                st = snap_.stats;
+            }
+            std::string raw;
+            bool got = read_stat_region(digits, id, job.crop, st, &raw);
+            LOGD("vision", "stat %s: '%s' %s", id.c_str(), raw.c_str(), got ? "ok" : "rejected");
+            if (!got) continue;
+            std::lock_guard<std::mutex> lk(mu_);
+            snap_.stats = st;
+            snap_.ocr_runs++;
+            snap_.version++;
+            continue;
+        }
+
+        ShopSlotReading r;
+        {
+            // matcher_ is also extended by learn_name(); only this thread touches it after start()
+            r = read_shop_slot(ocr, matcher_, job.crop);
+        }
+        if (!r.blank && digits_ok) r.cost = read_cost(digits, job.cost_crop);
+        learn_name(r);
+        LOGD("vision", "shop_%d: '%s' -> %d (%.2f, conf %d, cost %d%s)", job.slot + 1, r.raw.c_str(),
+             r.champion, r.score, r.confidence, r.cost, r.blank ? ", blank" : "");
         std::lock_guard<std::mutex> lk(mu_);
         auto& cur = snap_.slots[static_cast<size_t>(job.slot)];
-        bool differs = cur.champion != r.champion || cur.raw != r.raw;
+        bool differs = cur.champion != r.champion || cur.raw != r.raw || cur.blank != r.blank;
         cur = std::move(r);
         snap_.ocr_runs++;
         if (differs) snap_.version++;

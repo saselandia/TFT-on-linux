@@ -25,6 +25,9 @@ public:
     // Expects an image already passed through prepare_for_ocr(). Returns trimmed UTF-8 text.
     std::string read_line(const GrayImage& img, int* confidence = nullptr);
 
+    // Restricts recognized glyphs (e.g. "0123456789/-" for gold, level, XP and round counters)
+    void set_whitelist(const std::string& chars);
+
 private:
     struct Impl;
     std::unique_ptr<Impl> impl_;

@@ -9,10 +9,15 @@
 #include "vision/gray_image.hpp"
 #include "vision/ocr.hpp"
 #include "vision/shop_reader.hpp"
+#include "overlay/meta_overlay.hpp"
+
+#include <cairo/cairo.h>
+#include <filesystem>
 #include "server.hpp"
 #include "tft_input.hpp"
 
 #include <cmath>
+#include <unistd.h>
 #include <cstdio>
 #include <cstdlib>
 #include <iostream>
@@ -519,6 +524,114 @@ void test_shop_ocr_on_demo_frame() {
     EXPECT_TRUE(ok * 10 >= total * 9); // >= 90%
 }
 
+// Phase 2: HUD counters, learned names, purchases / copies
+void test_vision_phase2() {
+    int a, b;
+    EXPECT_EQ(parse_counter("3-7", a, b), 2);
+    EXPECT_EQ(a, 3);
+    EXPECT_EQ(b, 7);
+    EXPECT_EQ(parse_counter(" 87\n", a, b), 1);
+    EXPECT_EQ(a, 87);
+    EXPECT_EQ(parse_counter("12/20", a, b), 2);
+    EXPECT_EQ(b, 20);
+    EXPECT_EQ(parse_counter("--", a, b), 0);
+
+    EXPECT_TRUE(plausible_champion_name("Yunara", 92));
+    EXPECT_TRUE(plausible_champion_name("K'Sante", 91));
+    EXPECT_TRUE(plausible_champion_name("Miss Fortune", 96));
+    EXPECT_TRUE(!plausible_champion_name("Yunara", 70));  // low confidence
+    EXPECT_TRUE(!plausible_champion_name("Los", 49));
+    EXPECT_TRUE(!plausible_champion_name("W»", 84));
+    EXPECT_TRUE(!plausible_champion_name("a Tola e", 95)); // lowercase start
+    EXPECT_TRUE(!plausible_champion_name("A. 10", 95));    // digits
+
+    GrayImage dark;
+    dark.w = 40;
+    dark.h = 10;
+    dark.px.assign(400, 9);
+    EXPECT_TRUE(is_blank_banner(dark));
+    for (size_t i = 0; i < dark.px.size(); i += 3) dark.px[i] = 220; // text strokes
+    EXPECT_TRUE(!is_blank_banner(dark));
+
+    // Purchases: champion -> empty banner counts once; reroll (champion -> champion) does not
+    std::array<ShopSlotReading, kShopSlots> before{}, after{};
+    before[0].champion = 4;
+    before[1].champion = 7;
+    after = before;
+    after[1].champion = 9;   // rerolled / changed
+    after[0].blank = true;   // bought
+    after[0].champion = -1;
+    std::map<int, int> owned;
+    auto bought = track_purchases(before, after, owned);
+    EXPECT_EQ(bought.size(), static_cast<size_t>(1));
+    EXPECT_EQ(owned[4], 1);
+    EXPECT_EQ(owned.count(7), static_cast<size_t>(0));
+
+    HudStats s1, s2;
+    s1.stage = 4;
+    s1.round = 2;
+    s2.stage = 1;
+    s2.round = 1;
+    EXPECT_TRUE(looks_like_new_game(s1, s2));
+    EXPECT_TRUE(!looks_like_new_game(s2, s1));
+
+    // Learned names persist and become matchable champions
+    namespace fs = std::filesystem;
+    fs::path tmp = fs::temp_directory_path() / ("tft-learned-" + std::to_string(::getpid()) + ".json");
+    EXPECT_TRUE(save_learned_champion("Yunara", 1, tmp.string()));
+    EXPECT_TRUE(save_learned_champion("Karthus", 2, tmp.string()));
+    EXPECT_TRUE(save_learned_champion("Yunara", 1, tmp.string())); // no duplicate
+    SetData set;
+    SetChampion zoe;
+    zoe.name = "Zoe";
+    set.champions.push_back(zoe);
+    EXPECT_EQ(append_learned_champions(set, tmp.string()), static_cast<size_t>(2));
+    EXPECT_EQ(set.champions.size(), static_cast<size_t>(3));
+    EXPECT_EQ(set.champions[2].cost, 2);
+    EXPECT_EQ(build_champion_matcher(set).match("Karthus").index, 2);
+    fs::remove(tmp);
+
+    // Digits OCR on rendered counters (light text on dark/gold backgrounds like TFT's HUD)
+    OcrEngine digits;
+    if (!digits.init("eng", {}, nullptr)) {
+        std::printf("SKIP digits OCR test (no tesseract eng)\n");
+        return;
+    }
+    digits.set_whitelist("0123456789/-");
+    struct Case { const char* id; const char* txt; double bg_r, bg_g, bg_b; };
+    const Case cases[] = {{"gold", "87", 0.62, 0.45, 0.16}, {"round", "3-7", 0.08, 0.10, 0.16},
+                          {"xp", "12/20", 0.25, 0.20, 0.30}, {"level", "5", 0.10, 0.14, 0.18}};
+    HudStats st;
+    for (const auto& c : cases) {
+        cairo_surface_t* s = cairo_image_surface_create(CAIRO_FORMAT_ARGB32, 120, 40);
+        cairo_t* cr = cairo_create(s);
+        cairo_set_source_rgb(cr, c.bg_r, c.bg_g, c.bg_b);
+        cairo_paint(cr);
+        cairo_select_font_face(cr, "Sans", CAIRO_FONT_SLANT_NORMAL, CAIRO_FONT_WEIGHT_BOLD);
+        cairo_set_font_size(cr, 26);
+        cairo_set_source_rgb(cr, 0.96, 0.93, 0.86);
+        cairo_move_to(cr, 12, 30);
+        cairo_show_text(cr, c.txt);
+        cairo_destroy(cr);
+        fs::path png = fs::temp_directory_path() / ("tft-digit-" + std::to_string(::getpid()) + ".png");
+        cairo_surface_write_to_png(s, png.c_str());
+        cairo_surface_destroy(s);
+        DecodedFrame f;
+        EXPECT_TRUE(load_png_as_frame(png.string(), f));
+        fs::remove(png);
+        std::string raw;
+        bool ok = read_stat_region(digits, c.id, extract_gray(f, NormRect{0, 0, 1, 1}), st, &raw);
+        if (!ok) std::fprintf(stderr, "  digits OCR '%s' read as '%s'\n", c.txt, raw.c_str());
+        EXPECT_TRUE(ok);
+    }
+    EXPECT_EQ(st.gold, 87);
+    EXPECT_EQ(st.stage, 3);
+    EXPECT_EQ(st.round, 7);
+    EXPECT_EQ(st.xp, 12);
+    EXPECT_EQ(st.xp_max, 20);
+    EXPECT_EQ(st.level, 5);
+}
+
 } // namespace
 
 int main() {
@@ -531,6 +644,7 @@ int main() {
     test_profile_regions();
     test_set_data_and_comps();
     test_shop_ocr_on_demo_frame();
+    test_vision_phase2();
 
     if (g_failures == 0) {
         std::printf("ALL TFTLINUX TESTS PASSED!\n");

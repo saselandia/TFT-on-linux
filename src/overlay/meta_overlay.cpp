@@ -155,6 +155,18 @@ double label_y(const ViewportTransform& vp, double y0, double y1, double scale) 
     return (y1 + 14 * scale > vp.dst_y + vp.dst_h * 0.9) ? y0 - 12 * scale : y1 + 14 * scale;
 }
 
+int owned_count(const MetaOverlayModel& m, int champion) {
+    auto it = m.owned.find(champion);
+    return it == m.owned.end() ? 0 : it->second;
+}
+
+// Buying one more copy completes a 2★ (3 copies) or a 3★ (9 copies)
+int star_up_after_buy(int owned) {
+    if (owned == 2 || owned == 5) return 2;
+    if (owned == 8) return 3;
+    return 0;
+}
+
 bool in_shop(const MetaOverlayModel& m, int champion) {
     if (champion < 0) return false;
     for (const auto& s : m.shop.slots) if (s.champion == champion) return true;
@@ -185,6 +197,17 @@ void draw_shop_highlights(cairo_t* cr, const ViewportTransform& vp, const TftPro
 
         bool wanted = comp && comp->wants(slot.champion);
         bool carry = comp && comp->is_carry(slot.champion);
+        int copies = owned_count(m, slot.champion);
+        int star_up = star_up_after_buy(copies);
+        if (copies > 0) {
+            // Copies badge on the card's top-right corner; teal/gold glow when buying it stars up
+            std::string badge = star_up == 3 ? "×" + std::to_string(copies) + " → ★★★"
+                              : star_up == 2 ? "×" + std::to_string(copies) + " → ★★"
+                                             : "×" + std::to_string(copies);
+            uint32_t bc = star_up == 3 ? kGold : star_up == 2 ? 0x2DD4BFFFu : 0x47556999u;
+            if (star_up && !wanted) glow_border(cr, x0, y0, x1 - x0, y1 - y0, bc, pulse);
+            pill(cr, x1 - 34 * scale, y0 + 14 * scale, badge, font("Sans Bold", 11 * scale), 0x0A1220EEu, bc);
+        }
         if (wanted) {
             uint32_t c = carry ? kCarry : kGold;
             glow_border(cr, x0, y0, x1 - x0, y1 - y0, c, pulse);
@@ -217,7 +240,39 @@ void draw_panel(cairo_t* cr, const ViewportTransform& vp, const MetaOverlayModel
     std::string title = "TFT META";
     if (m.set && !m.set->set_mutator.empty()) title += " · Set " + std::to_string(m.set->set_number);
     y += text(cr, x, y, title, font("Sans Bold", 15 * scale), kGold);
-    y += text(cr, x, y, "F3 ocultar · F6/F7 cambiar comp · F10 captura", font("Sans", 10 * scale), kMuted) + 8 * scale;
+    y += text(cr, x, y, "F3 ocultar · F6/F7 cambiar comp · F10 captura", font("Sans", 10 * scale), kMuted) + 6 * scale;
+
+    // Live HUD counters (Phase 2): round, gold + interest, level/XP, streak
+    const HudStats& st = m.shop.stats;
+    if (st.any()) {
+        std::string line;
+        auto add = [&](const std::string& s) { line += (line.empty() ? "" : "  ·  ") + s; };
+        if (st.stage > 0) add("Ronda " + std::to_string(st.stage) + "-" + std::to_string(st.round));
+        if (st.gold >= 0) {
+            int interest = std::min(st.gold / 10, 5);
+            std::string g = "Oro " + std::to_string(st.gold) + " (+" + std::to_string(interest) + ")";
+            if (interest < 5) g += " · " + std::to_string((interest + 1) * 10 - st.gold) + " para +1";
+            add(g);
+        }
+        if (st.level > 0) {
+            std::string l = "Nv " + std::to_string(st.level);
+            if (st.xp >= 0) l += " " + std::to_string(st.xp) + "/" + std::to_string(st.xp_max);
+            add(l);
+        }
+        if (st.streak > 0) add("Racha " + std::to_string(st.streak));
+        y += text(cr, x, y, line, font("Sans Bold", 11 * scale), kGold, inner) + 6 * scale;
+    }
+    if (!m.owned.empty() && m.set) {
+        std::string line = "Copias: ";
+        bool first = true;
+        for (const auto& [c, n] : m.owned) {
+            if (c < 0 || c >= static_cast<int>(m.set->champions.size())) continue;
+            line += (first ? "" : " · ") + m.set->champions[static_cast<size_t>(c)].name + " ×" + std::to_string(n);
+            first = false;
+        }
+        y += text(cr, x, y, line, font("Sans", 10.5 * scale), kText, inner) + 6 * scale;
+    }
+    y += 2 * scale;
 
     const Comp* comp = m.active_comp();
     if (!m.set || m.set->empty()) {
@@ -354,7 +409,8 @@ void draw_panel(cairo_t* cr, const ViewportTransform& vp, const MetaOverlayModel
             line += std::to_string(i + 1) + " " + nm + (i + 1 < kShopSlots ? "   " : "");
         }
         y += text(cr, x, y, line, font("Sans", 10.5 * scale), kText, inner) + 2 * scale;
-        y += text(cr, x, y, m.shop.status + " · " + std::to_string(m.shop.ocr_runs) + " lecturas",
+        std::string learned = m.learned_total ? " · " + std::to_string(m.learned_total) + " nombres aprendidos" : "";
+        y += text(cr, x, y, m.shop.status + " · " + std::to_string(m.shop.ocr_runs) + " lecturas" + learned,
                   font("Sans", 9 * scale), kMuted, inner);
     }
     y += pad;
@@ -386,8 +442,11 @@ const Comp* MetaOverlayModel::active_comp() const {
 
 bool MetaOverlayModel::wants_drawing() const {
     if (panel_visible) return true;
-    if (!highlight_shop || !active_comp()) return false;
-    for (const auto& s : shop.slots) if (s.champion >= 0) return true;
+    if (!highlight_shop) return false;
+    for (const auto& s : shop.slots) {
+        if (s.champion < 0) continue;
+        if (active_comp() || owned.count(s.champion)) return true;
+    }
     return false;
 }
 
@@ -432,6 +491,13 @@ std::string MetaOverlayController::init(bool enabled, const std::string& ocr_lan
         LOGW("overlay", "%s", err.c_str());
         set_ = SetData{};
     }
+    size_t learned = append_learned_champions(set_);
+    if (learned) LOGI("overlay", "%zu champion names learned in earlier games loaded", learned);
+    model_.learned_total = learned;
+    learned_synced_ = 0;
+    seen_version_ = 0;
+    prev_slots_ = {};
+    prev_stats_ = HudStats{};
     std::vector<std::string> warnings;
     comps_ = load_comps(set_, &warnings);
     for (const auto& w : warnings) LOGD("overlay", "%s", w.c_str());
@@ -456,8 +522,8 @@ std::string MetaOverlayController::init(bool enabled, const std::string& ocr_lan
         LOGI("overlay", "%zu comp units not in CommunityDragon data added as custom champions", added);
     }
     if (set_.champions.empty()) {
-        model_.data_status = "Sin datos del set ni comps. Ejecuta: tft-linux data update";
-        return "Overlay: sin datos (tft-linux data update)";
+        // Still useful: the reader learns names from the live shop and reads gold/level/round
+        model_.data_status = "Sin datos del set: aprendiendo nombres de la tienda (tft-linux data update para iconos)";
     }
     model_.set = &set_;
     model_.comps = &comps_;
@@ -500,10 +566,79 @@ void MetaOverlayController::handle(const SystemCommand& cmd, const DecodedFrame&
         input.push_toast("Comp: " + comps_[static_cast<size_t>(model_.comp_index)].name, kGold);
     }
     if (cmd.shop_changed) reader_.request_rescan();
+    input_ = &input;
+}
+
+std::vector<int> track_purchases(const std::array<ShopSlotReading, kShopSlots>& before,
+                                 const std::array<ShopSlotReading, kShopSlots>& after, std::map<int, int>& owned) {
+    std::vector<int> bought;
+    for (size_t i = 0; i < before.size(); ++i) {
+        if (before[i].champion >= 0 && !before[i].blank && after[i].blank) {
+            owned[before[i].champion]++;
+            bought.push_back(before[i].champion);
+        }
+    }
+    return bought;
+}
+
+bool looks_like_new_game(const HudStats& before, const HudStats& after) {
+    if (before.stage > 1 && after.stage == 1) return true;
+    if (before.level > 2 && after.level >= 1 && after.level < before.level) return true;
+    return false;
+}
+
+void MetaOverlayController::sync_snapshot() {
+    ShopSnapshot snap = reader_.snapshot();
+    // Names learned live become champions (same index the reader assigned) and are persisted
+    while (learned_synced_ < snap.learned.size()) {
+        const auto& l = snap.learned[learned_synced_++];
+        SetChampion ch;
+        ch.api = "learned:" + l.name;
+        ch.name = l.name;
+        ch.cost = l.cost;
+        set_.champions.push_back(std::move(ch));
+        save_learned_champion(l.name, l.cost);
+        model_.learned_total++;
+        if (input_) input_->push_toast("Nuevo campeón aprendido: " + l.name, kAccent, 3.0);
+    }
+    if (snap.version != seen_version_) {
+        seen_version_ = snap.version;
+        if (looks_like_new_game(prev_stats_, snap.stats)) {
+            model_.owned.clear();
+            LOGI("overlay", "New game detected: copies counter reset");
+        }
+        std::map<int, int> scratch;
+        auto now = std::chrono::steady_clock::now();
+        for (int c : track_purchases(prev_slots_, snap.slots, scratch)) pending_buys_.emplace_back(c, now);
+        prev_slots_ = snap.slots;
+        if (snap.stats.any()) prev_stats_ = snap.stats;
+    }
+    if (!pending_buys_.empty()) {
+        auto now = std::chrono::steady_clock::now();
+        auto first = pending_buys_.front().second;
+        if (std::chrono::duration<double>(now - first).count() >= 1.0) {
+            size_t burst = 0;
+            for (const auto& [c, t] : pending_buys_) burst += (std::chrono::duration<double>(t - first).count() < 1.0);
+            if (burst >= 3) {
+                LOGD("overlay", "Ignoring %zu simultaneous empty slots (screen transition)", burst);
+                pending_buys_.erase(pending_buys_.begin(), pending_buys_.begin() + static_cast<long>(burst));
+            } else {
+                int c = pending_buys_.front().first;
+                pending_buys_.erase(pending_buys_.begin());
+                if (c >= 0 && c < static_cast<int>(set_.champions.size())) {
+                    int n = ++model_.owned[c];
+                    const std::string& name = set_.champions[static_cast<size_t>(c)].name;
+                    LOGI("overlay", "Bought %s (%d copies)", name.c_str(), n);
+                    if (input_ && (n == 3 || n == 9)) input_->push_toast(name + (n == 3 ? " ★★" : " ★★★"), kGold, 3.0);
+                }
+            }
+        }
+    }
+    model_.shop = std::move(snap);
 }
 
 const MetaOverlayModel& MetaOverlayController::model() {
-    model_.shop = reader_.snapshot();
+    if (enabled_) sync_snapshot();
     model_.reader_active = model_.shop.ocr_ready;
     return model_;
 }

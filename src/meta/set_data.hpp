@@ -73,4 +73,11 @@ bool parse_set_json(const std::string& text, SetData& out, std::string* err = nu
 // Loads meta_data_dir()/set.json
 bool load_set_data(SetData& out, std::string* loaded_from = nullptr, std::string* err = nullptr);
 
+// Champion names learned live by the shop OCR (sets CommunityDragon does not publish yet, such as
+// TFT Mobile ones). Stored in meta_data_dir()/learned.json as [{"name": "Yunara", "cost": 1}, ...].
+std::string learned_champions_path();
+// Appends learned names missing from `set` (api "learned:<name>"); returns how many were added
+size_t append_learned_champions(SetData& set, const std::string& path = learned_champions_path());
+bool save_learned_champion(const std::string& name, int cost, const std::string& path = learned_champions_path());
+
 } // namespace tft

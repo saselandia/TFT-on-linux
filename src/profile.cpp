@@ -536,6 +536,26 @@ NormRect shop_name_rect(const TftProfile& profile, int slot) {
     return region_or_default(profile, "shop_name_" + std::to_string(slot + 1), slot, 0.115, 0.038, 0.058);
 }
 
+NormRect shop_cost_rect(const TftProfile& profile, int slot) {
+    if (auto it = profile.regions.find("shop_cost_" + std::to_string(slot + 1));
+        it != profile.regions.end() && it->second.valid()) {
+        return it->second;
+    }
+    NormRect card = shop_card_rect(profile, slot);
+    NormRect name = shop_name_rect(profile, slot);
+    NormRect r;
+    r.x = card.x + card.w * 0.86;
+    r.w = card.w * 0.12;
+    r.y = name.y;
+    r.h = name.h;
+    return r;
+}
+
+NormRect profile_region(const TftProfile& profile, const std::string& id) {
+    if (auto it = profile.regions.find(id); it != profile.regions.end() && it->second.valid()) return it->second;
+    return NormRect{};
+}
+
 std::string user_profiles_dir() {
     return (fs::path(xdg_config_dir()) / "profiles").string();
 }

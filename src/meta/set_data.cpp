@@ -364,4 +364,59 @@ bool load_set_data(SetData& out, std::string* loaded_from, std::string* err) {
     return true;
 }
 
+std::string learned_champions_path() {
+    return (fs::path(meta_data_dir()) / "learned.json").string();
+}
+
+namespace {
+
+json read_learned(const std::string& path) {
+    std::ifstream in(path);
+    if (!in) return json::array();
+    try {
+        json j = json::parse(in);
+        return j.is_array() ? j : json::array();
+    } catch (...) {
+        return json::array();
+    }
+}
+
+} // namespace
+
+size_t append_learned_champions(SetData& set, const std::string& path) {
+    size_t added = 0;
+    for (const auto& e : read_learned(path)) {
+        if (!e.is_object() || !e.contains("name") || !e["name"].is_string()) continue;
+        std::string name = e["name"].get<std::string>();
+        if (name.empty() || set.find_champion(name) >= 0) continue;
+        SetChampion ch;
+        ch.api = "learned:" + name;
+        ch.name = name;
+        ch.cost = (e.contains("cost") && e["cost"].is_number_integer()) ? e["cost"].get<int>() : 0;
+        set.champions.push_back(std::move(ch));
+        ++added;
+    }
+    return added;
+}
+
+bool save_learned_champion(const std::string& name, int cost, const std::string& path) {
+    json arr = read_learned(path);
+    std::string key = normalize_for_match(name);
+    bool updated = false;
+    for (auto& e : arr) {
+        if (e.is_object() && e.contains("name") && e["name"].is_string() &&
+            normalize_for_match(e["name"].get<std::string>()) == key) {
+            if (cost > 0) e["cost"] = cost;
+            updated = true;
+        }
+    }
+    if (!updated) arr.push_back({{"name", name}, {"cost", cost}});
+    std::error_code ec;
+    fs::create_directories(fs::path(path).parent_path(), ec);
+    std::ofstream out(path, std::ios::trunc);
+    if (!out) return false;
+    out << arr.dump(2) << "\n";
+    return static_cast<bool>(out);
+}
+
 } // namespace tft

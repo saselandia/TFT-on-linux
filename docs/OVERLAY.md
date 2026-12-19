@@ -76,3 +76,13 @@ tft-linux play --compact --fullscreen   # 2560x1448 + perfil tft-mobile-compact
 ```
 
 La tienda sigue arriba: su posición la decide el juego.
+
+## Fase 2: contadores, campeones aprendidos y copias
+
+**Campeones aprendidos.** El set de TFT Mobile tiene campeones que CommunityDragon todavía no publica. Si el OCR lee un nombre limpio dos veces y no está en `set.json`, lo añade como campeón y lo guarda junto a su coste en `~/.local/share/tft-linux/data/learned.json`. Desde ese momento se puede usar en las comps y se resalta igual que los demás. Si se aprende un nombre mal leído, basta con borrarlo de ese archivo.
+
+**Contadores del HUD.** El perfil `tft-mobile-compact` define las regiones `gold`, `level`, `xp`, `round` y `streak`. Se leen con un OCR que solo acepta dígitos, y únicamente cuando su contenido cambia (como mucho cada 0,5 s). El panel F3 muestra la ronda, el oro con el interés que da y cuánto falta para el siguiente punto, el nivel con la XP y la racha. Para calibrar otro perfil, añade esas regiones y compruébalo con `tft-linux vision --image captura.png --profile ...`.
+
+**Copias compradas.** Se cuenta una compra cuando una carta que se había leído como campeón X pasa a ser un hueco vacío (banner oscuro). Si tres o más huecos se vacían en menos de un segundo, se trata como una transición de pantalla y no se cuenta. En la tienda, cada carta muestra `×N` con las copias que tienes. Si comprarla completa un 2★ (3 copias) o un 3★ (9), la carta brilla en turquesa o dorado. El contador se pone a cero al empezar otra partida (la ronda vuelve a 1-x o baja el nivel).
+
+Limitación: no se sabe qué unidad vendes con `E`, así que las ventas no restan copias.

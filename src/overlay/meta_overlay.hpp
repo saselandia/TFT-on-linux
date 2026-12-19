@@ -8,6 +8,8 @@
 
 #include <cairo/cairo.h>
 
+#include <array>
+#include <chrono>
 #include <map>
 #include <string>
 #include <vector>
@@ -27,6 +29,9 @@ struct MetaOverlayModel {
     bool reader_active = false;
     ShopSnapshot shop;
     std::string data_status;
+    // Copies bought this game (purchase = a shop slot that showed champion X turns into an empty banner)
+    std::map<int, int> owned;
+    size_t learned_total = 0;
 
     const Comp* active_comp() const;
     bool wants_drawing() const;
@@ -70,6 +75,21 @@ private:
     std::vector<Comp> comps_;
     ShopReader reader_;
     MetaOverlayModel model_;
+    size_t learned_synced_ = 0;
+    uint64_t seen_version_ = 0;
+    std::array<ShopSlotReading, kShopSlots> prev_slots_{};
+    HudStats prev_stats_;
+    TftInputEngine* input_ = nullptr; // for purchase toasts (set by handle())
+    // Purchases wait ~1 s: 3+ slots emptying together is a fade/loading screen, not buys
+    std::vector<std::pair<int, std::chrono::steady_clock::time_point>> pending_buys_;
+
+    void sync_snapshot();
 };
+
+// Purchase / new-game bookkeeping, exposed for tests. Returns champions bought in this update.
+std::vector<int> track_purchases(const std::array<ShopSlotReading, kShopSlots>& before,
+                                 const std::array<ShopSlotReading, kShopSlots>& after, std::map<int, int>& owned);
+// True when the HUD counters show a fresh game (round 1-x after a later round, or level going down)
+bool looks_like_new_game(const HudStats& before, const HudStats& after);
 
 } // namespace tft

@@ -62,6 +62,7 @@ int run_vision_cmd(const AppConfig& cfg) {
     if (!load_set_data(set, nullptr, &err)) {
         std::fprintf(stderr, "Warning: %s\n", err.c_str());
     }
+    size_t learned = append_learned_champions(set);
     NameMatcher matcher = build_champion_matcher(set);
 
     OcrEngine ocr;
@@ -70,28 +71,52 @@ int run_vision_cmd(const AppConfig& cfg) {
         return 1;
     }
 
+    OcrEngine digits;
+    bool digits_ok = digits.init("eng", {}, nullptr);
+    if (digits_ok) digits.set_whitelist("0123456789/-");
+
     if (!cfg.vision_dump.empty()) {
         std::error_code ec;
         fs::create_directories(cfg.vision_dump, ec);
     }
 
-    std::printf("Image %dx%d, profile %s, set %s\n", frame.width, frame.height, profile.name.c_str(),
-                set.set_mutator.empty() ? "(none)" : set.set_mutator.c_str());
+    std::printf("Image %dx%d, profile %s, set %s (+%zu learned names)\n", frame.width, frame.height,
+                profile.name.c_str(), set.set_mutator.empty() ? "(none)" : set.set_mutator.c_str(), learned);
     int matched = 0;
     for (int i = 0; i < kShopSlots; ++i) {
         NormRect r = shop_name_rect(profile, i);
         GrayImage crop = extract_gray(frame, r);
         GrayImage prepared;
         ShopSlotReading rd = read_shop_slot(ocr, matcher, crop, &prepared);
-        const char* champ = rd.champion >= 0 ? set.champions[static_cast<size_t>(rd.champion)].name.c_str() : "?";
-        std::printf("  shop_%d  rect(%.3f,%.3f %.3fx%.3f)  ocr=\"%s\" conf=%d  -> %s (%.2f)\n",
-                    i + 1, r.x, r.y, r.w, r.h, rd.raw.c_str(), rd.confidence, champ, rd.score);
+        if (digits_ok && !rd.blank) rd.cost = read_cost(digits, extract_gray(frame, shop_cost_rect(profile, i)));
+        const char* champ = rd.champion >= 0 ? set.champions[static_cast<size_t>(rd.champion)].name.c_str()
+                          : rd.blank ? "(vacío)"
+                          : plausible_champion_name(rd.raw, rd.confidence) ? "(nuevo, se aprendería)" : "?";
+        std::printf("  shop_%d  rect(%.3f,%.3f %.3fx%.3f)  ocr=\"%s\" conf=%d cost=%d  -> %s (%.2f)\n",
+                    i + 1, r.x, r.y, r.w, r.h, rd.raw.c_str(), rd.confidence, rd.cost, champ, rd.score);
         if (rd.champion >= 0) ++matched;
         if (!cfg.vision_dump.empty()) {
             fs::path d = cfg.vision_dump;
             save_gray_png(crop, (d / ("shop_" + std::to_string(i + 1) + "_crop.png")).string());
             save_gray_png(prepared, (d / ("shop_" + std::to_string(i + 1) + "_ocr.png")).string());
         }
+    }
+    if (digits_ok) {
+        HudStats st;
+        for (const char* id : kStatRegions) {
+            NormRect r = profile_region(profile, id);
+            if (!r.valid()) continue;
+            GrayImage crop = extract_gray(frame, r);
+            std::string raw;
+            bool ok = read_stat_region(digits, id, crop, st, &raw);
+            std::printf("  %-7s rect(%.3f,%.3f %.3fx%.3f)  ocr=\"%s\"%s\n", id, r.x, r.y, r.w, r.h, raw.c_str(),
+                        ok ? "" : "  (rechazado)");
+            if (!cfg.vision_dump.empty()) {
+                save_gray_png(prepare_for_ocr(crop), (fs::path(cfg.vision_dump) / (std::string(id) + "_ocr.png")).string());
+            }
+        }
+        std::printf("Stats: oro=%d nivel=%d xp=%d/%d ronda=%d-%d racha=%d\n", st.gold, st.level, st.xp, st.xp_max,
+                    st.stage, st.round, st.streak);
     }
     if (!cfg.vision_dump.empty()) {
         write_annotated(frame, profile, (fs::path(cfg.vision_dump) / "annotated.png").string());

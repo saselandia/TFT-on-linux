@@ -57,7 +57,13 @@ std::string OcrEngine::read_line(const GrayImage& img, int* confidence) {
     return first == std::string::npos ? std::string{} : out.substr(first);
 }
 
+void OcrEngine::set_whitelist(const std::string& chars) {
+    if (ready()) impl_->api.SetVariable("tessedit_char_whitelist", chars.c_str());
+}
+
 #else // !TFT_HAVE_TESSERACT
+
+void OcrEngine::set_whitelist(const std::string&) {}
 
 struct OcrEngine::Impl {};
 
