@@ -129,10 +129,10 @@ modules:
       - -Docr=enabled
     post-install:
       - rm -f /app/share/applications/tft-linux.desktop
-      - install -Dm644 packaging/flatpak/io.github.saselandia.TFTLinux.desktop -t /app/share/applications
-      - install -Dm644 packaging/flatpak/io.github.saselandia.TFTLinux.metainfo.xml -t /app/share/metainfo
-      - install -Dm644 packaging/flatpak/io.github.saselandia.TFTLinux.svg -t /app/share/icons/hicolor/scalable/apps
-      - install -Dm644 packaging/51-android-tft.rules -t /app/share/tft-linux
+      - install -Dm644 ${FLATPAK_BUILDER_BUILDDIR}/packaging/flatpak/io.github.saselandia.TFTLinux.desktop -t /app/share/applications
+      - install -Dm644 ${FLATPAK_BUILDER_BUILDDIR}/packaging/flatpak/io.github.saselandia.TFTLinux.metainfo.xml -t /app/share/metainfo
+      - install -Dm644 ${FLATPAK_BUILDER_BUILDDIR}/packaging/flatpak/io.github.saselandia.TFTLinux.svg -t /app/share/icons/hicolor/scalable/apps
+      - install -Dm644 ${FLATPAK_BUILDER_BUILDDIR}/packaging/51-android-tft.rules -t /app/share/tft-linux
     sources:
       - type: dir
         path: ../..
