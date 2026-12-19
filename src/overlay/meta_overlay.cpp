@@ -292,6 +292,13 @@ void draw_panel(cairo_t* cr, const ViewportTransform& vp, const MetaOverlayModel
     if (!m.set || m.set->empty()) {
         y += text(cr, x, y, m.data_status.empty() ? "Sin datos del set.\nEjecuta: tft-linux data update" : m.data_status,
                   font("Sans", 12 * scale), kText, inner) + 8 * scale;
+    } else if (!comp && m.comps && !m.comps->empty()) {
+        std::string list = "Ninguna comp elegida: F7 / F6 para elegir (solo entonces se resaltan cartas)\n";
+        for (size_t i = 0; i < m.comps->size(); ++i) {
+            const auto& c = (*m.comps)[i];
+            list += "\n" + std::to_string(i + 1) + ". " + (c.tier.empty() ? "" : "[" + c.tier + "] ") + c.name;
+        }
+        y += text(cr, x, y, list, font("Sans", 11 * scale), kText, inner) + 8 * scale;
     } else if (!comp) {
         y += text(cr, x, y, "Sin composiciones. Añade JSON en ~/.config/tft-linux/comps/ (ver data/comps/)",
                   font("Sans", 12 * scale), kText, inner) + 8 * scale;
@@ -450,6 +457,7 @@ void draw_panel(cairo_t* cr, const ViewportTransform& vp, const MetaOverlayModel
 
 const Comp* MetaOverlayModel::active_comp() const {
     if (!comps || comps->empty()) return nullptr;
+    if (comp_index < 0) return nullptr;
     int i = std::clamp(comp_index, 0, static_cast<int>(comps->size()) - 1);
     return &(*comps)[static_cast<size_t>(i)];
 }
@@ -679,7 +687,8 @@ void MetaOverlayController::handle(const SystemCommand& cmd, const DecodedFrame&
     if (cmd.toggle_meta_panel) model_.panel_visible = !model_.panel_visible;
     if ((cmd.next_comp || cmd.prev_comp) && !comps_.empty()) {
         int n = static_cast<int>(comps_.size());
-        model_.comp_index = (model_.comp_index + (cmd.next_comp ? 1 : n - 1)) % n;
+        int cur = model_.comp_index < 0 ? (cmd.next_comp ? -1 : 0) : model_.comp_index;
+        model_.comp_index = (cur + (cmd.next_comp ? 1 : n - 1) + n) % n;
         input.push_toast("Comp: " + comps_[static_cast<size_t>(model_.comp_index)].name, kGold);
     }
     if (cmd.shop_changed) reader_.request_rescan();
