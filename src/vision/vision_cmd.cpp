@@ -7,6 +7,7 @@
 #include "meta/data_cmd.hpp"
 #include "meta/set_data.hpp"
 #include "profile.hpp"
+#include "vision/game_phase.hpp"
 #include "vision/gray_image.hpp"
 #include "vision/ocr.hpp"
 #include "vision/shop_reader.hpp"
@@ -125,6 +126,10 @@ int run_vision_cmd(const AppConfig& cfg) {
         }
         std::printf("Stats: oro=%d nivel=%d xp=%d/%d ronda=%d-%d racha=%d\n", st.gold, st.level, st.xp, st.xp_max,
                     st.stage, st.round, st.streak);
+        std::printf("Fase: %s\n", phase_label(phase_from_round(st.stage, st.round)));
+    }
+    for (const auto& o : detect_orbs(downsample_rgb(frame, 480))) {
+        std::printf("  orbe azul en (%.3f, %.3f) d=%.3f\n", o.x, o.y, o.diameter);
     }
     if (!cfg.vision_dump.empty()) {
         write_annotated(frame, profile, (fs::path(cfg.vision_dump) / "annotated.png").string());

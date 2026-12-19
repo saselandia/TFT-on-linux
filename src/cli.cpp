@@ -50,6 +50,7 @@ void print_usage(const char* prog) {
         "  wireless    Enable wireless ADB (USB->TCP/IP or Android 11+ pairing)\n"
         "  profiles    List available calibration profiles and config paths\n"
         "  data        Overlay data: 'data update' fetches the live set + icons from CommunityDragon,\n"
+        "              'data comps' downloads the latest comps JSON (TFT_LINUX_COMPS_URL to override),\n"
         "              'data status' shows the cached set and loaded comps\n"
         "  vision      Test the shop OCR on a capture: vision --image cap.png [--dump DIR]\n\n"
         "Display & Launch Options:\n"
@@ -141,9 +142,9 @@ CliParseResult parse_cli(int argc, char** argv) {
             i++;
             if (i < argc && argv[i][0] != '-') {
                 cfg.data_action = argv[i++];
-                if (cfg.data_action != "update" && cfg.data_action != "status") {
+                if (cfg.data_action != "update" && cfg.data_action != "status" && cfg.data_action != "comps") {
                     res.ok = false;
-                    res.error = "Unknown data action (use update or status): " + cfg.data_action;
+                    res.error = "Unknown data action (use update, comps or status): " + cfg.data_action;
                     return res;
                 }
             }

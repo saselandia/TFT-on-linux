@@ -91,3 +91,11 @@ La tienda sigue arriba: su posición la decide el juego.
 **Sinergias estimadas.** El panel suma los rasgos de los campeones distintos que has comprado y, si conoce los umbrales del rasgo, muestra cuántos te faltan para el siguiente. Es una estimación a partir de lo que compras, no la lectura del tablero.
 
 **Ventas (E).** Al pulsar E se mira cuánto oro sube en los 3 segundos siguientes. Una unidad de 1★ se vende por su coste; una de 2★, por 3·coste − 1 (si cuesta 1, por 3). Si solo hay una unidad tuya que encaje con esa subida, se restan sus copias; si encajan varias (por ejemplo, dos campeones de coste 1), no se toca el contador. Las ventas arrastrando con el ratón todavía no se detectan.
+
+## Fase 3: fases de la partida, orbes y meta actualizado
+
+**Fase de la ronda.** Se saca del contador de ronda: 1-1 y x-4 son carrusel; 1-2 a 1-4 y x-7, PvE; 2-1, 3-2 y 4-2, elección de aumento. El panel F3 da un consejo para cada fase. En el carrusel te recuerda el primer objeto de cada carry de la comp activa; en PvE, cuántos orbes hay marcados; en aumentos, que elijas uno que encaje con tu comp.
+
+**Orbes.** Una vez por segundo se toma una copia de 480 px del frame y se buscan discos azules saturados con el "?" cian dentro; solo se mira la zona del tablero. Cada orbe detectado se marca con un anillo azul que parpadea. Los orbes grises son translúcidos y todavía no se detectan. Probado con frames reales de una partida: marcó los dos orbes azules del tablero y no dio falsos positivos en las capturas anteriores.
+
+**Meta.** Las comps son JSON del repositorio público. Al arrancar, si la copia local tiene más de 24 horas, se descarga en segundo plano la nueva versión de `data/comps/set19-meta.json` desde la rama `main`; solo se usa si es un JSON de comps válido, y se aplica en el siguiente arranque. Para forzarlo: `tft-linux data comps`. Para usar otra fuente: `TFT_LINUX_COMPS_URL=https://.../mis-comps.json`. Para desactivarlo: `TFT_LINUX_NO_META_UPDATE=1`. No se hace scraping de webs de tier lists.

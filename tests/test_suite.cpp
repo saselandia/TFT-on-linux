@@ -10,6 +10,7 @@
 #include "vision/ocr.hpp"
 #include "vision/shop_reader.hpp"
 #include "overlay/meta_overlay.hpp"
+#include "vision/game_phase.hpp"
 
 #include <cairo/cairo.h>
 #include <filesystem>
@@ -694,6 +695,50 @@ void test_vision_phase2() {
     EXPECT_EQ(st.level, 5);
 }
 
+// Phase 3: round -> phase, blue orb detection on a synthetic board
+void test_phase3() {
+    EXPECT_TRUE(phase_from_round(1, 1) == GamePhase::Carousel);
+    EXPECT_TRUE(phase_from_round(1, 3) == GamePhase::PvE);
+    EXPECT_TRUE(phase_from_round(2, 1) == GamePhase::Augment);
+    EXPECT_TRUE(phase_from_round(3, 2) == GamePhase::Augment);
+    EXPECT_TRUE(phase_from_round(4, 2) == GamePhase::Augment);
+    EXPECT_TRUE(phase_from_round(3, 4) == GamePhase::Carousel);
+    EXPECT_TRUE(phase_from_round(4, 7) == GamePhase::PvE);
+    EXPECT_TRUE(phase_from_round(3, 3) == GamePhase::PvP);
+    EXPECT_TRUE(phase_from_round(-1, -1) == GamePhase::Unknown);
+
+    auto draw_board = [](bool glyph) {
+        cairo_surface_t* s = cairo_image_surface_create(CAIRO_FORMAT_ARGB32, 960, 543);
+        cairo_t* cr = cairo_create(s);
+        cairo_set_source_rgb(cr, 0.18, 0.20, 0.30); // board
+        cairo_paint(cr);
+        cairo_set_source_rgb(cr, 0.10, 0.30, 0.85); // orb disk
+        cairo_arc(cr, 400, 280, 17, 0, 2 * M_PI);
+        cairo_fill(cr);
+        if (glyph) {
+            cairo_set_source_rgb(cr, 0.45, 0.95, 1.0); // cyan "?"
+            cairo_rectangle(cr, 393, 270, 12, 16);
+            cairo_fill(cr);
+        }
+        cairo_destroy(cr);
+        namespace fs = std::filesystem;
+        fs::path png = fs::temp_directory_path() / ("tft-orb-" + std::to_string(::getpid()) + ".png");
+        cairo_surface_write_to_png(s, png.c_str());
+        cairo_surface_destroy(s);
+        DecodedFrame f;
+        load_png_as_frame(png.string(), f);
+        fs::remove(png);
+        return detect_orbs(downsample_rgb(f, 480));
+    };
+    auto hits = draw_board(true);
+    EXPECT_EQ(hits.size(), static_cast<size_t>(1));
+    if (!hits.empty()) {
+        EXPECT_TRUE(std::abs(hits[0].x - 400.0 / 960) < 0.02);
+        EXPECT_TRUE(std::abs(hits[0].y - 280.0 / 543) < 0.03);
+    }
+    EXPECT_EQ(draw_board(false).size(), static_cast<size_t>(0)); // blue blob without "?" is not an orb
+}
+
 } // namespace
 
 int main() {
@@ -707,6 +752,7 @@ int main() {
     test_set_data_and_comps();
     test_shop_ocr_on_demo_frame();
     test_vision_phase2();
+    test_phase3();
 
     if (g_failures == 0) {
         std::printf("ALL TFTLINUX TESTS PASSED!\n");

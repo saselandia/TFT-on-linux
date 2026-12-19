@@ -4,6 +4,7 @@
 #include "profile.hpp"
 #include "video_decoder.hpp"
 #include "vision/fuzzy.hpp"
+#include "vision/game_phase.hpp"
 #include "vision/gray_image.hpp"
 #include "vision/ocr.hpp"
 
@@ -61,6 +62,7 @@ struct ShopSnapshot {
     HudStats stats;
     std::vector<LearnedChampion> learned; // indices start at the set size passed to start()
     ChampionTraits card_traits;           // champion index -> traits read from its shop card
+    std::vector<OrbHit> orbs;             // blue loot orbs on the board (Phase 3)
     uint64_t version = 0;   // bumps whenever any slot, stat or learned name changes
     uint64_t ocr_runs = 0;
     bool ocr_ready = false;
@@ -115,6 +117,7 @@ private:
         GrayImage crop;
         GrayImage cost_crop;
         std::array<GrayImage, 3> trait_crops;
+        RgbImage rgb; // slot 300: orb detection
     };
 
     void worker_loop(std::string langs);
@@ -136,6 +139,7 @@ private:
     // Render-thread only state
     std::chrono::steady_clock::time_point last_sample_{};
     std::chrono::steady_clock::time_point last_stats_sample_{};
+    std::chrono::steady_clock::time_point last_orb_sample_{};
     std::chrono::steady_clock::time_point rescan_at_{};
     bool rescan_requested_ = false;
     std::array<std::vector<uint8_t>, kShopSlots> prev_sig_{};

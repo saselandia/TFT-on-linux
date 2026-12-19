@@ -6,6 +6,9 @@
 #include "adb.hpp"
 #include "log.hpp"
 #include "meta/comps.hpp"
+#include "meta/comps_update.hpp"
+
+#include <cstdlib>
 #include "meta/set_data.hpp"
 
 #include <algorithm>
@@ -158,6 +161,14 @@ int data_update(const AppConfig& cfg) {
 } // namespace
 
 int run_data_cmd(const AppConfig& cfg) {
+    if (cfg.data_action == "comps" || cfg.data_action == "update") {
+        const char* env = std::getenv("TFT_LINUX_COMPS_URL");
+        std::string url = (env && *env) ? env : kDefaultCompsUrl;
+        std::string msg;
+        bool ok = update_comps_from_url(url, &msg);
+        std::printf("%s\n", msg.c_str());
+        if (cfg.data_action == "comps") return ok ? 0 : 1;
+    }
     if (cfg.data_action == "update") return data_update(cfg);
     return data_status();
 }

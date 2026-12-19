@@ -312,6 +312,14 @@ void ShopReader::feed(const DecodedFrame& frame, const TftProfile& profile) {
         }
     }
 
+    if (std::chrono::duration<double>(now - last_orb_sample_).count() >= 1.0) {
+        last_orb_sample_ = now;
+        Job j;
+        j.slot = 300;
+        j.rgb = downsample_rgb(frame, 480); // ~0.5 MB copy once per second; detection runs on the worker
+        jobs.push_back(std::move(j));
+    }
+
     if (jobs.empty()) return;
     {
         std::lock_guard<std::mutex> lk(mu_);
@@ -370,6 +378,13 @@ void ShopReader::worker_loop(std::string langs) {
             pending_.erase(it);
         }
 
+        if (job.slot == 300) {
+            auto orbs = detect_orbs(job.rgb);
+            std::lock_guard<std::mutex> lk(mu_);
+            if (orbs.size() != snap_.orbs.size()) snap_.version++;
+            snap_.orbs = std::move(orbs);
+            continue;
+        }
         if (job.slot >= 100) {
             if (!digits_ok) continue;
             const std::string id = kStatRegions[static_cast<size_t>(job.slot - 100)];

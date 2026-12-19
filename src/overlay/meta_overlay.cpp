@@ -1,8 +1,10 @@
 #include "overlay/meta_overlay.hpp"
 
 #include "log.hpp"
+#include "meta/comps_update.hpp"
 #include "tft_input.hpp"
 #include "vision/fuzzy.hpp"
+#include "vision/game_phase.hpp"
 #include "vision/gray_image.hpp"
 
 #include <pango/pangocairo.h>
@@ -262,6 +264,28 @@ void draw_panel(cairo_t* cr, const ViewportTransform& vp, const MetaOverlayModel
         if (st.streak > 0) add("Racha " + std::to_string(st.streak));
         y += text(cr, x, y, line, font("Sans Bold", 11 * scale), kGold, inner) + 6 * scale;
     }
+
+    // Phase 3: round type + what to do in it
+    GamePhase phase = phase_from_round(st.stage, st.round);
+    if (phase != GamePhase::Unknown) {
+        std::string tip = phase_label(phase);
+        const Comp* pc = m.active_comp();
+        if (phase == GamePhase::Carousel && pc) {
+            std::string want;
+            for (const auto& u : pc->units) {
+                if (!u.carry || u.items.empty()) continue;
+                want += (want.empty() ? "" : " · ") + u.name + ": " + u.items.front();
+            }
+            if (!want.empty()) tip += " — coge componentes para " + want;
+        } else if (phase == GamePhase::PvE) {
+            tip += m.shop.orbs.empty() ? "" : " — " + std::to_string(m.shop.orbs.size()) + " orbe(s) azul(es) marcados";
+        } else if (phase == GamePhase::Augment) {
+            tip += " — prioriza aumentos que encajen con " + (pc ? pc->name : std::string("tu comp"));
+        }
+        if (phase != GamePhase::PvP) {
+            y += text(cr, x, y, tip, font("Sans Bold", 10.5 * scale), kAccent, inner) + 6 * scale;
+        }
+    }
     if (!m.owned.empty() && m.set) {
         std::string line = "Copias: ";
         bool first = true;
@@ -455,7 +479,7 @@ const Comp* MetaOverlayModel::active_comp() const {
 }
 
 bool MetaOverlayModel::wants_drawing() const {
-    if (panel_visible) return true;
+    if (panel_visible || !shop.orbs.empty()) return true;
     if (!highlight_shop) return false;
     for (const auto& s : shop.slots) {
         if (s.champion < 0) continue;
@@ -490,6 +514,17 @@ void draw_meta_overlay(cairo_t* cr, const ViewportTransform& vp, const TftProfil
     double pulse = 0.5 + 0.5 * std::sin(t * 4.0);
     double scale = std::clamp(vp.dst_h / 1080.0, 0.75, 1.8);
     if (m.highlight_shop) draw_shop_highlights(cr, vp, profile, m, pulse, scale);
+    // Loot orbs: pulsing ring so they are not forgotten on the board
+    for (const auto& o : m.shop.orbs) {
+        double cx, cy;
+        vp.norm_to_window(o.x, o.y, cx, cy);
+        double r = o.diameter * vp.dst_w * 0.5 * (1.25 + 0.1 * pulse);
+        cairo_new_path(cr);
+        cairo_arc(cr, cx, cy, r, 0, 2 * M_PI);
+        set_rgba(cr, 0x38BDF8FFu, 0.55 + 0.45 * pulse);
+        cairo_set_line_width(cr, 3.0 * scale);
+        cairo_stroke(cr);
+    }
     if (m.panel_visible) draw_panel(cr, vp, m, icons, pulse, scale);
 }
 
@@ -597,6 +632,7 @@ std::string MetaOverlayController::init(bool enabled, const std::string& ocr_lan
         LOGW("overlay", "%s", err.c_str());
         set_ = SetData{};
     }
+    maybe_update_comps_in_background(); // daily refresh of the comps JSON (applies next launch)
     size_t learned = append_learned_champions(set_);
     if (learned) LOGI("overlay", "%zu champion names learned in earlier games loaded", learned);
     model_.learned_total = learned;
