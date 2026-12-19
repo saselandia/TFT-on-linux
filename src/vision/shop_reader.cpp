@@ -278,7 +278,8 @@ ShopSnapshot ShopReader::snapshot() const {
 }
 
 void ShopReader::learn_name(ShopSlotReading& r) {
-    if (!learn_ || r.champion >= 0 || !plausible_champion_name(r.raw, r.confidence)) return;
+    // A real shop card always shows its gold cost: menus/banners read in the same strip do not
+    if (!learn_ || r.champion >= 0 || r.cost <= 0 || !plausible_champion_name(r.raw, r.confidence)) return;
     std::string key = normalize_for_match(r.raw);
     if (++sightings_[key] < kLearnSightings) return;
     std::lock_guard<std::mutex> lk(mu_);
