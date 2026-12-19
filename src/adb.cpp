@@ -313,6 +313,7 @@ int AdbClient::find_display_id_by_name(const std::string& serial, const std::str
     std::istringstream iss(r.stdout_str);
     std::string line;
     int last_logical_id = -1;
+    int best = -1; // newest (highest) id: an old TFT-Linux display may still be tearing down
     std::smatch m;
 
     // 1. DisplayInfo{"TFT-Linux", displayId 6, ...}
@@ -324,7 +325,7 @@ int AdbClient::find_display_id_by_name(const std::string& serial, const std::str
     while (std::getline(iss, line)) {
         if (std::regex_search(line, m, re_info) && m[1].str() == name) {
             int id = std::atoi(m[2].str().c_str());
-            if (id > 0) return id;
+            if (id > best) best = id;
         }
         if (line.find(name) != std::string::npos) {
             size_t pos = line.find(name);
@@ -333,18 +334,18 @@ int AdbClient::find_display_id_by_name(const std::string& serial, const std::str
                 std::string sub = line.substr(vp_start, pos - vp_start + name.size() + 16);
                 if (std::regex_search(sub, m, re_vp)) {
                     int id = std::atoi(m[1].str().c_str());
-                    if (id > 0) return id;
+                    if (id > best) best = id;
                 }
             }
             if (line.find("mPrimaryDisplayDevice=" + name) != std::string::npos && last_logical_id > 0) {
-                return last_logical_id;
+                best = std::max(best, last_logical_id);
             }
         }
         if (std::regex_match(line, m, re_mid)) {
             last_logical_id = std::atoi(m[1].str().c_str());
         }
     }
-    return -1;
+    return best;
 }
 
 bool AdbClient::launch_app_for_user(const std::string& serial, const std::string& pkg,

@@ -452,9 +452,23 @@ int run_play_session(const AppConfig& cfg) {
                     }
                 }
                 if (cancel_launch.load()) return;
-                LOGI("app", "Launching %s for user %d on display %d...",
-                     pkg.c_str(), cur_user, target_disp);
-                if (!adb.launch_app_for_user(serial, pkg, cur_user, target_disp)) {
+                // Right after a client restart the previous "TFT-Linux" display may still be
+                // tearing down and be found first: retry, re-resolving the display each time.
+                bool launched = false;
+                for (int attempt = 0; attempt < 6 && !cancel_launch.load(); ++attempt) {
+                    LOGI("app", "Launching %s for user %d on display %d...",
+                         pkg.c_str(), cur_user, target_disp);
+                    if (adb.launch_app_for_user(serial, pkg, cur_user, target_disp)) {
+                        launched = true;
+                        break;
+                    }
+                    std::this_thread::sleep_for(std::chrono::milliseconds(700));
+                    if (is_virtual) {
+                        int vd_id = adb.find_display_id_by_name(serial, "TFT-Linux");
+                        if (vd_id > 0) target_disp = vd_id;
+                    }
+                }
+                if (!launched && !cancel_launch.load()) {
                     LOGW("app", "am start failed for user %d; falling back to scrcpy START_APP", cur_user);
                     if (session.is_running()) session.send_start_app(pkg);
                 }
