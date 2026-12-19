@@ -24,6 +24,10 @@ struct SystemCommand;
 class TraitRegistry {
 public:
     int canon(const std::string& spelling, bool vote = true); // trait id (adds unknown names)
+    // Known-correct spelling (comp files' "known_traits"): always wins the display name
+    void seed(const std::string& name);
+    // Canonical names, duplicates removed, order kept
+    std::vector<std::string> canon_list(const std::vector<std::string>& spellings, bool vote = true);
     const std::string& name(int id) const { return entries_[static_cast<size_t>(id)].best; }
     size_t size() const { return entries_.size(); }
 

@@ -172,4 +172,37 @@ std::vector<Comp> load_comps(const SetData& set, std::vector<std::string>* warni
     return all;
 }
 
+std::vector<std::string> load_known_traits() {
+    std::vector<std::string> out;
+    std::set<std::string> seen;
+    auto add = [&](const std::string& n) {
+        if (!n.empty() && seen.insert(n).second) out.push_back(n);
+    };
+    std::error_code ec;
+    for (const auto& dir : comp_search_dirs()) {
+        if (!fs::is_directory(dir, ec)) continue;
+        for (const auto& e : fs::directory_iterator(dir, ec)) {
+            if (!e.is_regular_file(ec) || e.path().extension() != ".json") continue;
+            std::ifstream in(e.path());
+            try {
+                nlohmann::json j = nlohmann::json::parse(in);
+                if (j.is_object() && j.contains("known_traits") && j["known_traits"].is_array()) {
+                    for (const auto& t : j["known_traits"]) if (t.is_string()) add(t.get<std::string>());
+                }
+                const nlohmann::json* arr = j.is_object() && j.contains("comps") ? &j["comps"] : &j;
+                if (arr->is_array()) {
+                    for (const auto& c : *arr) {
+                        if (!c.is_object() || !c.contains("traits") || !c["traits"].is_array()) continue;
+                        for (const auto& t : c["traits"]) {
+                            if (t.is_object() && t.contains("name") && t["name"].is_string()) add(t["name"].get<std::string>());
+                        }
+                    }
+                }
+            } catch (...) {
+            }
+        }
+    }
+    return out;
+}
+
 } // namespace tft

@@ -57,4 +57,8 @@ void resolve_comps(std::vector<Comp>& comps, const SetData& set);
 // Loads all comps; comps tagged with another "set" than `set.set_mutator` are skipped.
 std::vector<Comp> load_comps(const SetData& set, std::vector<std::string>* warnings = nullptr);
 
+// Correct spellings of the live set's traits: every comp file's optional top-level
+// "known_traits": [...] plus the trait names used inside comps. Used to fix OCR'd card traits.
+std::vector<std::string> load_known_traits();
+
 } // namespace tft

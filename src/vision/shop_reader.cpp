@@ -135,6 +135,45 @@ bool read_stat_region(OcrEngine& digits, const std::string& id, const GrayImage&
     return true;
 }
 
+namespace {
+
+// Decodes one UTF-8 code point at s[i]; returns its byte length (1 on invalid input)
+size_t utf8_next(const std::string& s, size_t i, uint32_t& cp) {
+    unsigned char c = static_cast<unsigned char>(s[i]);
+    size_t len = c < 0x80 ? 1 : (c >> 5) == 0x6 ? 2 : (c >> 4) == 0xE ? 3 : (c >> 3) == 0x1E ? 4 : 1;
+    if (i + len > s.size()) len = 1;
+    cp = len == 1 ? c : c & (0xFF >> (len + 1));
+    for (size_t k = 1; k < len; ++k) cp = (cp << 6) | (static_cast<unsigned char>(s[i + k]) & 0x3F);
+    return len;
+}
+
+bool is_word_cp(uint32_t cp) {
+    return (cp < 0x80 && std::isalnum(static_cast<int>(cp))) || (cp >= 0xC0 && cp <= 0x24F && cp != 0xD7 && cp != 0xF7);
+}
+
+// Drops leading/trailing punctuation glued to a word by OCR: "Spark»" -> "Spark", "player." -> "player"
+std::string trim_token(const std::string& tok) {
+    std::vector<std::pair<size_t, size_t>> cps; // (offset, len)
+    for (size_t k = 0; k < tok.size();) {
+        uint32_t cp;
+        size_t len = utf8_next(tok, k, cp);
+        cps.emplace_back(k, len);
+        k += len;
+    }
+    size_t b = 0, e = cps.size();
+    auto word_at = [&](size_t idx) {
+        uint32_t cp;
+        utf8_next(tok, cps[idx].first, cp);
+        return is_word_cp(cp);
+    };
+    while (b < e && !word_at(b)) ++b;
+    while (e > b && !word_at(e - 1)) --e;
+    if (b >= e) return {};
+    return tok.substr(cps[b].first, cps[e - 1].first + cps[e - 1].second - cps[b].first);
+}
+
+} // namespace
+
 std::string clean_trait_line(const std::string& raw, int confidence) {
     if (confidence < 25) return {};
     // Split on spaces; keep leading tokens that are real words, stop at the first garbage token
@@ -144,14 +183,18 @@ std::string clean_trait_line(const std::string& raw, int confidence) {
         while (i < raw.size() && raw[i] == ' ') ++i;
         size_t j = raw.find(' ', i);
         if (j == std::string::npos) j = raw.size();
-        std::string tok = raw.substr(i, j - i);
+        std::string tok = trim_token(raw.substr(i, j - i));
         i = j;
         if (tok.empty()) continue;
         int letters = 0;
         bool bad = false;
-        for (unsigned char c : tok) {
-            if (std::isalpha(c) || c >= 0x80) ++letters;
-            else if (c != '/' && c != '-' && c != '\'' && c != '.') bad = true;
+        for (size_t k = 0; k < tok.size();) {
+            uint32_t cp = 0;
+            size_t len = utf8_next(tok, k, cp);
+            if (cp < 0x80 && std::isalpha(static_cast<int>(cp))) ++letters;
+            else if (cp >= 0xC0 && cp <= 0x24F && cp != 0xD7 && cp != 0xF7) ++letters; // Latin letters (á, ñ...)
+            else if (cp != '/' && cp != '-' && cp != '\'') bad = true;
+            k += len;
         }
         if (bad || letters < 2 || (!kept.empty() && letters < 3)) break;
         kept.push_back(tok);
@@ -159,10 +202,15 @@ std::string clean_trait_line(const std::string& raw, int confidence) {
     if (kept.empty()) return {};
     std::string out;
     for (const auto& k : kept) out += (out.empty() ? "" : " ") + k;
+    // "K/DA": the slash is often read as I / l / 1 / |
+    if (out.size() == 4 && std::isupper(static_cast<unsigned char>(out[0])) && std::isupper(static_cast<unsigned char>(out[2])) &&
+        (out[1] == 'I' || out[1] == 'l' || out[1] == '1' || out[1] == '|')) {
+        out[1] = '/';
+    }
     if (out[0] == 'l' && out.size() > 1 && std::islower(static_cast<unsigned char>(out[1]))) out[0] = 'I'; // l/I
     if (!std::isupper(static_cast<unsigned char>(out[0]))) return {};
     std::string n = normalize_for_match(out);
-    return (n.size() >= 2 && n.size() <= 20) ? out : std::string{};
+    return (n.size() >= 3 && n.size() <= 20) ? out : std::string{};
 }
 
 std::vector<std::string> read_card_traits(OcrEngine& ocr, const std::array<GrayImage, 3>& lines) {

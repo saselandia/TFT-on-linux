@@ -520,6 +520,26 @@ int TraitRegistry::canon(const std::string& spelling, bool vote) {
     return id;
 }
 
+void TraitRegistry::seed(const std::string& name) {
+    int id = canon(name, true);
+    if (id < 0) return;
+    auto& e = entries_[static_cast<size_t>(id)];
+    e.votes[name] += 1000;
+    e.best = name;
+}
+
+std::vector<std::string> TraitRegistry::canon_list(const std::vector<std::string>& spellings, bool vote) {
+    std::vector<int> ids;
+    std::vector<std::string> out;
+    for (const auto& s : spellings) {
+        int id = canon(s, vote);
+        if (id < 0 || std::find(ids.begin(), ids.end(), id) != ids.end()) continue;
+        ids.push_back(id);
+        out.push_back(name(id));
+    }
+    return out;
+}
+
 std::vector<SynergyCount> estimate_synergies(const SetData& set, const std::map<int, int>& owned, TraitRegistry& reg) {
     std::map<int, int> counts;
     for (const auto& [c, n] : owned) {
@@ -586,6 +606,13 @@ std::string MetaOverlayController::init(bool enabled, const std::string& ocr_lan
     traits_applied_.clear();
     sell_pending_ = false;
     for (const auto& t : set_.traits) traits_.canon(t.name);
+    for (const auto& t : load_known_traits()) traits_.seed(t);
+    // Traits saved from earlier games may hold OCR typos: map them onto the canonical names
+    for (auto& ch : set_.champions) {
+        if (ch.api.rfind("learned:", 0) == 0 || ch.api.rfind("custom:", 0) == 0 || !ch.traits.empty()) {
+            ch.traits = traits_.canon_list(ch.traits, false);
+        }
+    }
     prev_slots_ = {};
     prev_stats_ = HudStats{};
     std::vector<std::string> warnings;
@@ -702,12 +729,22 @@ void MetaOverlayController::sync_snapshot() {
         size_t& applied = traits_applied_[c];
         if (traits.size() <= applied) continue;
         applied = traits.size();
-        std::vector<std::string> canon;
-        for (const auto& t : traits) canon.push_back(traits_.name(traits_.canon(t)));
+        std::vector<std::string> canon = traits_.canon_list(traits);
         auto& ch = set_.champions[static_cast<size_t>(c)];
         ch.traits = canon;
         save_learned_champion(ch.name, ch.cost, learned_champions_path(), &canon);
         refresh_synergies();
+    }
+
+    // Costs printed on the cards fill champions that came from comps/learned names without one
+    for (const auto& s : snap.slots) {
+        if (s.champion < 0 || s.cost <= 0 || s.champion >= static_cast<int>(set_.champions.size())) continue;
+        auto& ch = set_.champions[static_cast<size_t>(s.champion)];
+        if (ch.cost == s.cost) continue;
+        if (ch.cost <= 0 || ch.api.rfind("learned:", 0) == 0 || ch.api.rfind("custom:", 0) == 0) {
+            ch.cost = s.cost;
+            save_learned_champion(ch.name, ch.cost, learned_champions_path(), ch.traits.empty() ? nullptr : &ch.traits);
+        }
     }
 
     // Sell (E): the gold jump tells which owned unit left (only when unambiguous)

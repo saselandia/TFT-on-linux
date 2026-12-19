@@ -1,5 +1,29 @@
 {
   "_info": "Comps del Set 19 (TFT PC y Mobile comparten set). Datos públicos resumidos de MetaTFT y PivotTFT; actualízalos con cada parche. Nombres de objetos en inglés.",
+  "known_traits": [
+    "Pentakill",
+    "Rock",
+    "Coloso",
+    "Tirodiestro",
+    "Bis",
+    "Jazz",
+    "Productor",
+    "Clásica",
+    "Verdugo",
+    "Guardaespaldas",
+    "K/DA",
+    "Pop playero",
+    "Líder",
+    "Ionic Spark",
+    "Golpeveloz",
+    "Colaboración",
+    "Arcanólogo",
+    "Prodigio",
+    "True Damage",
+    "Hyperpop",
+    "Illbeats",
+    "Coreógrafo"
+  ],
   "comps": [
     {
       "name": "Renegado Qiyana",

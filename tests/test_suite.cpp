@@ -581,6 +581,20 @@ void test_vision_phase2() {
     EXPECT_EQ(clean_trait_line("Pop playero", 96), std::string("Pop playero"));
     EXPECT_EQ(clean_trait_line("e “NV", 17), std::string());
     EXPECT_EQ(clean_trait_line("o", 60), std::string());
+    EXPECT_EQ(clean_trait_line("Ionic Spark»", 80), std::string("Ionic Spark"));
+    EXPECT_EQ(clean_trait_line("Pop player.", 80), std::string("Pop player"));
+    EXPECT_EQ(clean_trait_line("Pentaleill ‘", 60), std::string("Pentaleill"));
+    EXPECT_EQ(clean_trait_line("KIDA + Y", 53), std::string("K/DA"));
+    EXPECT_EQ(clean_trait_line("Clásica", 90), std::string("Clásica"));
+    {
+        TraitRegistry r2;
+        r2.seed("True Damage");
+        r2.seed("Pop playero");
+        auto l = r2.canon_list({"True Dimage", "Guardaespaldas", "True Damage", "Pop playcro"});
+        EXPECT_EQ(l.size(), static_cast<size_t>(3));
+        EXPECT_EQ(l[0], std::string("True Damage"));
+        EXPECT_EQ(l[2], std::string("Pop playero"));
+    }
 
     TraitRegistry reg;
     int p1 = reg.canon("Pentakili");
