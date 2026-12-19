@@ -23,6 +23,8 @@ tesseract_dep  = dependency('tesseract', required: get_option('ocr'))
 lept_dep       = dependency('lept', required: get_option('ocr'))
 have_ocr       = tesseract_dep.found() and lept_dep.found()
 ocr_args       = have_ocr ? ['-DTFT_HAVE_TESSERACT=1'] : []
+# Install-time data dir (e.g. /usr/share, or /app/share inside the Flatpak)
+datadir_args   = ['-DTFT_DATADIR="' + (get_option('prefix') / get_option('datadir')) + '"']
 
 core_sources = files(
   'src/cli.cpp',
@@ -71,7 +73,7 @@ tft_lib = static_library(
   core_sources,
   include_directories: include_directories('src'),
   dependencies: all_deps,
-  cpp_args: ['-Wpedantic'] + ocr_args,
+  cpp_args: ['-Wpedantic'] + ocr_args + datadir_args,
 )
 
 tft_exe = executable(
@@ -80,7 +82,7 @@ tft_exe = executable(
   include_directories: include_directories('src'),
   link_with: tft_lib,
   dependencies: all_deps,
-  cpp_args: ['-Wpedantic'] + ocr_args,
+  cpp_args: ['-Wpedantic'] + ocr_args + datadir_args,
   install: true,
 )
 
@@ -90,7 +92,7 @@ test_exe = executable(
   include_directories: include_directories('src'),
   link_with: tft_lib,
   dependencies: all_deps,
-  cpp_args: ['-Wpedantic'] + ocr_args,
+  cpp_args: ['-Wpedantic'] + ocr_args + datadir_args,
 )
 
 test('unit_and_integration', test_exe)

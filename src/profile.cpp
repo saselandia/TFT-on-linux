@@ -578,6 +578,7 @@ static std::vector<fs::path> profile_search_dirs() {
         fs::path(user_profiles_dir()),
         fs::path("profiles"),
         fs::path(xdg_data_dir()) / "profiles",
+        fs::path(system_data_dir()) / "tft-linux" / "profiles",
         fs::path("/usr/local/share/tft-linux/profiles"),
         fs::path("/usr/share/tft-linux/profiles"),
     };

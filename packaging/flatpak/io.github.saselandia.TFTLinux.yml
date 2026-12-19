@@ -1,0 +1,142 @@
+# Flatpak de TFTLinux: todo incluido (adb + scrcpy-server v5.1 oficiales, FFmpeg con
+# H.264/H.265/VAAPI, Tesseract + datos spa/eng para el lector de tienda).
+#
+# Construir e instalar localmente:
+#   flatpak install -y flathub org.freedesktop.Platform//25.08 org.freedesktop.Sdk//25.08
+#   flatpak-builder --user --install --force-clean build-flatpak packaging/flatpak/io.github.saselandia.TFTLinux.yml
+# Crear un único archivo para pasárselo a alguien:
+#   flatpak-builder --repo=repo-flatpak --force-clean build-flatpak packaging/flatpak/io.github.saselandia.TFTLinux.yml
+#   flatpak build-bundle repo-flatpak tft-linux.flatpak io.github.saselandia.TFTLinux
+app-id: io.github.saselandia.TFTLinux
+runtime: org.freedesktop.Platform
+runtime-version: '25.08'
+sdk: org.freedesktop.Sdk
+command: tft-linux
+finish-args:
+  - --socket=wayland
+  - --socket=fallback-x11
+  - --share=ipc
+  # USB del móvil (adb) y GPU (decodificación por hardware)
+  - --device=all
+  # adb habla con su servidor por localhost; también ADB por Wi-Fi y `data update`
+  - --share=network
+  - --socket=pulseaudio
+  - --filesystem=xdg-run/pipewire-0
+  # La clave RSA de adb sobrevive entre arranques (no hay que volver a aceptar el aviso)
+  - --persist=.android
+  - --env=TESSDATA_PREFIX=/app/share/tessdata
+cleanup:
+  - /include
+  - /lib/pkgconfig
+  - /lib/cmake
+  - /share/pkgconfig
+  - /share/cmake
+  - /share/man
+  - /share/doc
+  - '*.a'
+  - '*.la'
+modules:
+  # FFmpeg propio y mínimo: el runtime no garantiza decodificadores H.264/H.265
+  - name: ffmpeg
+    config-opts:
+      - --disable-static
+      - --enable-shared
+      - --disable-programs
+      - --disable-doc
+      - --disable-avdevice
+      - --disable-avformat
+      - --disable-avfilter
+      - --disable-network
+      - --disable-everything
+      - --disable-vulkan
+      - --enable-vaapi
+      - --enable-decoder=h264,hevc,vp8,vp9,av1,opus,aac,flac,pcm_s16le
+      - --enable-parser=h264,hevc,vp8,vp9,av1,opus,aac,flac
+      - --enable-hwaccel=h264_vaapi,hevc_vaapi,vp8_vaapi,vp9_vaapi,av1_vaapi
+    sources:
+      - type: git
+        url: https://github.com/FFmpeg/FFmpeg.git
+        tag: n7.1.1
+        commit: db69d06eeeab4f46da15030a80d539efb4503ca8
+
+  - name: nlohmann-json
+    buildsystem: cmake-ninja
+    config-opts:
+      - -DJSON_BuildTests=OFF
+    sources:
+      - type: archive
+        url: https://github.com/nlohmann/json/releases/download/v3.12.0/json.tar.xz
+        sha256: 42f6e95cad6ec532fd372391373363b62a14af6d771056dbfc86160e6dfff7aa
+
+  - name: leptonica
+    config-opts:
+      - --disable-static
+      - --disable-programs
+    sources:
+      - type: archive
+        url: https://github.com/DanBloomberg/leptonica/releases/download/1.85.0/leptonica-1.85.0.tar.gz
+        sha256: 3745ae3bf271a6801a2292eead83ac926e3a9bc1bf622e9cd4dd0f3786e17205
+
+  - name: tesseract
+    buildsystem: cmake-ninja
+    config-opts:
+      - -DCMAKE_BUILD_TYPE=Release
+      - -DBUILD_SHARED_LIBS=ON
+      - -DBUILD_TRAINING_TOOLS=OFF
+      - -DBUILD_TESTS=OFF
+      - -DGRAPHICS_DISABLED=ON
+      - -DDISABLE_ARCHIVE=ON
+      - -DDISABLE_CURL=ON
+      - -DSW_BUILD=OFF
+      - -DOPENMP_BUILD=OFF
+    sources:
+      - type: git
+        url: https://github.com/tesseract-ocr/tesseract.git
+        tag: 5.5.1
+        commit: 3b7c70e34dea179549ed3e995872e2e019eb8477
+        disable-submodules: true
+
+  - name: tessdata
+    buildsystem: simple
+    build-commands:
+      - install -Dm644 -t /app/share/tessdata eng.traineddata spa.traineddata
+    sources:
+      - type: file
+        url: https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/4.1.0/eng.traineddata
+        sha256: 7d4322bd2a7749724879683fc3912cb542f19906c83bcc1a52132556427170b2
+      - type: file
+        url: https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/4.1.0/spa.traineddata
+        sha256: 6f2e04d02774a18f01bed44b1111f2cd7f3ba7ac9dc4373cd3f898a40ea6b464
+
+  # adb + scrcpy-server oficiales de Genymobile/scrcpy v5.1 (mismo SHA-256 que `tft-linux setup`)
+  - name: scrcpy-runtime
+    buildsystem: simple
+    build-commands:
+      - install -Dm755 adb /app/bin/adb
+      - install -Dm644 scrcpy-server /app/share/scrcpy/scrcpy-server
+      - install -Dm644 LICENSE /app/share/licenses/scrcpy/LICENSE
+    sources:
+      - type: archive
+        only-arches: [x86_64]
+        url: https://github.com/Genymobile/scrcpy/releases/download/v5.1/scrcpy-linux-x86_64-v5.1.tar.gz
+        sha256: 2baf9aa7ce484f23fea9acde48dc9d339a271c04ba36df301a6741ffa96e769e
+
+  - name: tft-linux
+    buildsystem: meson
+    config-opts:
+      - --buildtype=release
+      - -Docr=enabled
+    post-install:
+      - rm -f /app/share/applications/tft-linux.desktop
+      - install -Dm644 packaging/flatpak/io.github.saselandia.TFTLinux.desktop -t /app/share/applications
+      - install -Dm644 packaging/flatpak/io.github.saselandia.TFTLinux.metainfo.xml -t /app/share/metainfo
+      - install -Dm644 packaging/flatpak/io.github.saselandia.TFTLinux.svg -t /app/share/icons/hicolor/scalable/apps
+      - install -Dm644 packaging/51-android-tft.rules -t /app/share/tft-linux
+    sources:
+      - type: dir
+        path: ../..
+        skip:
+          - build
+          - build-flatpak
+          - repo-flatpak
+          - .flatpak-builder

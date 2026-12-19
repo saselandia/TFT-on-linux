@@ -86,6 +86,7 @@ std::vector<std::string> comp_search_dirs() {
         (fs::path(xdg_config_dir()) / "comps").string(),
         "data/comps",
         (fs::path(xdg_data_dir()) / "comps").string(),
+        (fs::path(system_data_dir()) / "tft-linux" / "comps").string(),
         "/usr/local/share/tft-linux/comps",
         "/usr/share/tft-linux/comps",
     };

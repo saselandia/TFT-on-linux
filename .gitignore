@@ -27,3 +27,9 @@ CONTEXT.local.md
 .env
 .env.*
 profiles/*.local.json
+
+# Flatpak builds
+/build-flatpak/
+/repo-flatpak/
+/.flatpak-builder/
+*.flatpak

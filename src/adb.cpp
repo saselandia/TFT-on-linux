@@ -53,6 +53,14 @@ std::string xdg_config_dir() {
     return (fs::path(home ? home : "/tmp") / ".config" / "tft-linux").string();
 }
 
+#ifndef TFT_DATADIR
+#define TFT_DATADIR "/usr/share"
+#endif
+
+std::string system_data_dir() {
+    return TFT_DATADIR;
+}
+
 std::string runtime_dir() {
     return (fs::path(xdg_data_dir()) / "runtime").string();
 }
@@ -104,6 +112,7 @@ std::string find_scrcpy_server(const std::string& override_path) {
     }
     std::vector<fs::path> candidates = {
         fs::path(runtime_dir()) / "scrcpy-server",
+        fs::path(system_data_dir()) / "scrcpy" / "scrcpy-server",
         "/usr/share/scrcpy/scrcpy-server",
         "/usr/local/share/scrcpy/scrcpy-server",
     };
