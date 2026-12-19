@@ -111,23 +111,28 @@ TftProfile make_builtin_profile(const std::string& name) {
         return p;
     }
 
+    // TFT Mobile on a 16:9 virtual display (measured on a real 2560x1440 match):
+    // shop row at the top, "Cambiar" (reroll) bottom-right, EXP bottom-left.
     p.points = {
-        {"reroll",       {0.085, 0.905, "Space", "Reroll"}},
-        {"buy_xp",       {0.085, 0.785, "F",     "Buy XP"}},
-        {"shop_toggle",  {0.925, 0.895, "S",     "Shop"}},
+        {"reroll",       {0.949, 0.715, "Space", "Reroll"}},
+        {"buy_xp",       {0.055, 0.889, "F",     "Buy XP"}},
+        {"shop_toggle",  {0.949, 0.900, "S",     "Shop"}},
         {"shop_lock",    {0.855, 0.735, "A",     "Lock"}},
         {"sell_zone",    {0.925, 0.560, "E",     "Sell Zone"}},
-        {"shop_1",       {0.225, 0.875, "1",     "Shop 1"}},
-        {"shop_2",       {0.360, 0.875, "2",     "Shop 2"}},
-        {"shop_3",       {0.495, 0.875, "3",     "Shop 3"}},
-        {"shop_4",       {0.630, 0.875, "4",     "Shop 4"}},
-        {"shop_5",       {0.765, 0.875, "5",     "Shop 5"}},
         {"home_board",   {0.945, 0.165, "H",     "Home"}},
         {"board_drop",   {0.500, 0.500, "W",     "Board Drop"}},
-        {"bench_drop",   {0.500, 0.735, "W",     "Bench Drop"}},
-        {"team_planner", {0.820, 0.065, "T",     "Planner"}},
+        {"bench_drop",   {0.500, 0.870, "W",     "Bench Drop"}},
+        {"team_planner", {0.875, 0.413, "T",     "Planner"}},
         {"extra_action", {0.055, 0.075, "G",     "Extra"}},
     };
+    p.bench_y_threshold = 0.80;
+    for (int i = 0; i < 5; ++i) {
+        double cx = 0.2406 + 0.1516 * i;
+        std::string n = std::to_string(i + 1);
+        p.points["shop_" + n] = {cx + 0.073, 0.190, n, "Shop " + n};
+        p.regions["shop_card_" + n] = {cx, 0.039, 0.146, 0.308};
+        p.regions["shop_name_" + n] = {cx + 0.003, 0.302, 0.104, 0.038};
+    }
     for (int i = 0; i < 8; ++i) {
         p.scouts.push_back({0.945, 0.165 + i * 0.080, "P" + std::to_string(i + 1)});
     }

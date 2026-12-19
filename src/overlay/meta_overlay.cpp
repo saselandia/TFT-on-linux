@@ -2,6 +2,7 @@
 
 #include "log.hpp"
 #include "tft_input.hpp"
+#include "vision/fuzzy.hpp"
 #include "vision/gray_image.hpp"
 
 #include <pango/pangocairo.h>
@@ -142,6 +143,18 @@ void glow_border(cairo_t* cr, double x, double y, double w, double h, uint32_t r
     }
 }
 
+// Unknown to the set data but clearly read (new mobile set): still worth showing
+bool looks_like_name(const ShopSlotReading& s) {
+    if (s.confidence < 80) return false;
+    std::string n = normalize_for_match(s.raw);
+    return n.size() >= 3 && n.size() <= 16;
+}
+
+// Labels go under the card when the shop is at the top (TFT Mobile), above it otherwise
+double label_y(const ViewportTransform& vp, double y0, double y1, double scale) {
+    return (y1 + 14 * scale > vp.dst_y + vp.dst_h * 0.9) ? y0 - 12 * scale : y1 + 14 * scale;
+}
+
 bool in_shop(const MetaOverlayModel& m, int champion) {
     if (champion < 0) return false;
     for (const auto& s : m.shop.slots) if (s.champion == champion) return true;
@@ -153,7 +166,17 @@ void draw_shop_highlights(cairo_t* cr, const ViewportTransform& vp, const TftPro
     const Comp* comp = m.active_comp();
     for (int i = 0; i < kShopSlots; ++i) {
         const auto& slot = m.shop.slots[static_cast<size_t>(i)];
-        if (slot.champion < 0 || !m.set || slot.champion >= static_cast<int>(m.set->champions.size())) continue;
+        if (slot.champion < 0 || !m.set || slot.champion >= static_cast<int>(m.set->champions.size())) {
+            if (m.panel_visible && looks_like_name(slot)) {
+                NormRect r = shop_card_rect(profile, i);
+                double x0, y0, x1, y1;
+                vp.norm_to_window(r.x, r.y, x0, y0);
+                vp.norm_to_window(r.x + r.w, r.y + r.h, x1, y1);
+                pill(cr, (x0 + x1) * 0.5, label_y(vp, y0, y1, scale), slot.raw, font("Sans", 11 * scale),
+                     0x0A1220BBu, 0x47556999u);
+            }
+            continue;
+        }
         const auto& champ = m.set->champions[static_cast<size_t>(slot.champion)];
         NormRect r = shop_card_rect(profile, i);
         double x0, y0, x1, y1;
@@ -165,11 +188,11 @@ void draw_shop_highlights(cairo_t* cr, const ViewportTransform& vp, const TftPro
         if (wanted) {
             uint32_t c = carry ? kCarry : kGold;
             glow_border(cr, x0, y0, x1 - x0, y1 - y0, c, pulse);
-            pill(cr, (x0 + x1) * 0.5, y0 - 12 * scale, carry ? "★ CARRY · " + champ.name : "✓ " + champ.name,
+            pill(cr, (x0 + x1) * 0.5, label_y(vp, y0, y1, scale), carry ? "★ CARRY · " + champ.name : "✓ " + champ.name,
                  font("Sans Bold", 12 * scale), 0x0A1220EEu, c);
         } else if (m.panel_visible) {
             // Debug/learning aid: show what the reader recognized
-            pill(cr, (x0 + x1) * 0.5, y0 - 12 * scale, champ.name, font("Sans", 11 * scale), 0x0A1220BBu, 0x47556999u);
+            pill(cr, (x0 + x1) * 0.5, label_y(vp, y0, y1, scale), champ.name, font("Sans", 11 * scale), 0x0A1220BBu, 0x47556999u);
         }
     }
 }
@@ -326,7 +349,8 @@ void draw_panel(cairo_t* cr, const ViewportTransform& vp, const MetaOverlayModel
         std::string line;
         for (int i = 0; i < kShopSlots; ++i) {
             const auto& s = m.shop.slots[static_cast<size_t>(i)];
-            std::string nm = (s.champion >= 0 && m.set) ? m.set->champions[static_cast<size_t>(s.champion)].name : "—";
+            std::string nm = (s.champion >= 0 && m.set) ? m.set->champions[static_cast<size_t>(s.champion)].name
+                           : (looks_like_name(s) ? s.raw + "?" : "—");
             line += std::to_string(i + 1) + " " + nm + (i + 1 < kShopSlots ? "   " : "");
         }
         y += text(cr, x, y, line, font("Sans", 10.5 * scale), kText, inner) + 2 * scale;
@@ -403,20 +427,44 @@ std::string MetaOverlayController::init(bool enabled, const std::string& ocr_lan
     model_ = MetaOverlayModel{};
     if (!enabled) return {};
     std::string err, from;
-    if (!load_set_data(set_, &from, &err)) {
-        model_.data_status = "Sin datos del set. Ejecuta: tft-linux data update";
+    bool have_set = load_set_data(set_, &from, &err);
+    if (!have_set) {
         LOGW("overlay", "%s", err.c_str());
-        return "Overlay: sin datos (tft-linux data update)";
+        set_ = SetData{};
     }
     std::vector<std::string> warnings;
     comps_ = load_comps(set_, &warnings);
-    for (const auto& w : warnings) LOGW("overlay", "%s", w.c_str());
+    for (const auto& w : warnings) LOGD("overlay", "%s", w.c_str());
+
+    // Sets that CommunityDragon does not have yet (e.g. a newer TFT Mobile set): every unit name
+    // written in a comp becomes a recognizable champion (no icon, unknown cost) so OCR + borders work.
+    size_t added = 0;
+    for (const auto& c : comps_) {
+        for (const auto& u : c.units) {
+            if (u.champion >= 0 || set_.find_champion(u.name) >= 0) continue;
+            SetChampion ch;
+            ch.api = "custom:" + u.name;
+            ch.name = u.name;
+            ch.name_en = u.name;
+            ch.cost = 0;
+            set_.champions.push_back(std::move(ch));
+            ++added;
+        }
+    }
+    if (added > 0) {
+        resolve_comps(comps_, set_);
+        LOGI("overlay", "%zu comp units not in CommunityDragon data added as custom champions", added);
+    }
+    if (set_.champions.empty()) {
+        model_.data_status = "Sin datos del set ni comps. Ejecuta: tft-linux data update";
+        return "Overlay: sin datos (tft-linux data update)";
+    }
     model_.set = &set_;
     model_.comps = &comps_;
     reader_.start(set_, ocr_langs);
     LOGI("overlay", "Loaded %s (%zu champions) and %zu comps from %s", set_.set_mutator.c_str(),
-         set_.champions.size(), comps_.size(), from.c_str());
-    return "Overlay " + set_.set_mutator + ": " + std::to_string(comps_.size()) + " comps · F3 panel";
+         set_.champions.size(), comps_.size(), from.empty() ? "(comps only)" : from.c_str());
+    return "Overlay " + (set_.set_mutator.empty() ? std::string("custom") : set_.set_mutator) + ": " + std::to_string(comps_.size()) + " comps · F3 panel";
 }
 
 void MetaOverlayController::shutdown() { reader_.stop(); }

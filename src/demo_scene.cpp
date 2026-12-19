@@ -154,6 +154,16 @@ void DemoTftArena::handle_tap(double nx, double ny) {
         last_event_ = shop_locked_ ? "Shop Locked [A]" : "Shop Unlocked [A]";
         return;
     }
+    // Scout portraits win over the shop row (they overlap at the top-right on mobile)
+    for (size_t i = 0; i < profile_.scouts.size(); ++i) {
+        if (std::hypot(profile_.scouts[i].x - nx, profile_.scouts[i].y - ny) <= 0.04) {
+            active_board_ = static_cast<int>(i);
+            last_event_ = (active_board_ == profile_.home_scout_index)
+                              ? "Centered on YOUR Board [H]"
+                              : ("Scouting Opponent " + profile_.scouts[i].label + " [Q/R]");
+            return;
+        }
+    }
     if (shop_open_) {
         for (int i = 0; i < 5; ++i) {
             std::string key = "shop_" + std::to_string(i + 1);
@@ -168,15 +178,6 @@ void DemoTftArena::handle_tap(double nx, double ny) {
                 }
                 return;
             }
-        }
-    }
-    for (size_t i = 0; i < profile_.scouts.size(); ++i) {
-        if (std::hypot(profile_.scouts[i].x - nx, profile_.scouts[i].y - ny) <= 0.04) {
-            active_board_ = static_cast<int>(i);
-            last_event_ = (active_board_ == profile_.home_scout_index)
-                              ? "Centered on YOUR Board [H]"
-                              : ("Scouting Opponent " + profile_.scouts[i].label + " [Q/R]");
-            return;
         }
     }
 
@@ -480,6 +481,13 @@ void DemoTftArena::render_frame(DecodedFrame& out, double dt_sec) {
     // 8 Opponent Portraits on right sidebar
     for (size_t i = 0; i < profile_.scouts.size(); ++i) {
         const auto& sc = profile_.scouts[i];
+        // Like TFT Mobile: the open shop row covers the portraits behind it
+        bool hidden = false;
+        for (int k = 0; shop_open_ && k < 5; ++k) {
+            NormRect c = shop_card_rect(profile_, k);
+            hidden |= sc.x >= c.x && sc.x <= c.x + c.w && sc.y >= c.y && sc.y <= c.y + c.h;
+        }
+        if (hidden) continue;
         double sx = sc.x * W;
         double sy = sc.y * H;
         bool active = (static_cast<int>(i) == active_board_);

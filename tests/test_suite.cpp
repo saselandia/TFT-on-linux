@@ -265,7 +265,7 @@ void test_tft_input_and_gestures() {
 
     // 3. Smart [W] Deploy (from Bench -> Board) & Bench (from Board -> Bench)
     sink.touches.clear();
-    input.on_mouse_motion(960.0, 800.0, vp); // y=0.74 >= bench_y_threshold(0.67) -> Deploy to board
+    input.on_mouse_motion(960.0, 950.0, vp); // y=0.88 >= bench_y_threshold(0.80) -> Deploy to board
     input.on_key(SDLK_w, 0, true, false, vp);
     int32_t board_x = 0, board_y = 0;
     vp.norm_to_frame(profile.points["board_drop"].x, profile.points["board_drop"].y, board_x, board_y);
@@ -384,8 +384,13 @@ void test_profile_regions() {
     NormRect def = shop_name_rect(p, 0);
     EXPECT_TRUE(def.valid());
     const auto* s1 = p.find_point("shop_1");
-    EXPECT_NEAR(def.x + def.w * 0.5, s1->x, 1e-6);
+    EXPECT_TRUE(def.x < s1->x && def.x + def.w > s1->x); // tap point inside the card
     EXPECT_TRUE(def.y > s1->y); // name strip below card centre
+    // Derived defaults (profile without explicit regions) still follow shop_N
+    TftProfile bare = make_builtin_profile("tft-16x9-virtual");
+    bare.regions.clear();
+    NormRect derived = shop_name_rect(bare, 2);
+    EXPECT_NEAR(derived.x + derived.w * 0.5, bare.find_point("shop_3")->x, 1e-6);
 
     p.regions["shop_name_2"] = NormRect{0.30, 0.93, 0.10, 0.03};
     std::string js = serialize_profile_json(p);

@@ -1,39 +1,208 @@
 {
   "name": "tft-16x9-virtual",
-  "description": "Default 16:9 layout for scrcpy Virtual Display (1920x1080/240 or 2560x1440/320). Press F9 in-game to fine-tune.",
+  "description": "16:9 scrcpy Virtual Display (2560x1440). Calibrated from a real TFT Mobile match: shop row at the top, Cambiar/EXP at the bottom corners. Press F9 to fine-tune.",
   "aspect_hint": "16:9",
   "right_click_moves_tactician": true,
   "sell_drag_duration_ms": 55,
   "sell_drag_steps": 8,
   "deploy_drag_duration_ms": 55,
   "deploy_drag_steps": 8,
-  "bench_y_threshold": 0.67,
+  "bench_y_threshold": 0.8,
   "home_scout_index": 0,
   "points": {
-    "reroll":      { "x": 0.085, "y": 0.905, "key": "Space", "label": "Reroll" },
-    "buy_xp":      { "x": 0.085, "y": 0.785, "key": "F",     "label": "Buy XP" },
-    "shop_toggle": { "x": 0.925, "y": 0.895, "key": "S",     "label": "Shop" },
-    "shop_lock":   { "x": 0.855, "y": 0.735, "key": "A",     "label": "Lock" },
-    "sell_zone":   { "x": 0.925, "y": 0.560, "key": "E",     "label": "Sell Zone" },
-    "shop_1":      { "x": 0.225, "y": 0.875, "key": "1",     "label": "Shop 1" },
-    "shop_2":      { "x": 0.360, "y": 0.875, "key": "2",     "label": "Shop 2" },
-    "shop_3":      { "x": 0.495, "y": 0.875, "key": "3",     "label": "Shop 3" },
-    "shop_4":      { "x": 0.630, "y": 0.875, "key": "4",     "label": "Shop 4" },
-    "shop_5":      { "x": 0.765, "y": 0.875, "key": "5",     "label": "Shop 5" },
-    "home_board":  { "x": 0.945, "y": 0.165, "key": "H",     "label": "Home" },
-    "board_drop":  { "x": 0.500, "y": 0.500, "key": "W",     "label": "Board Drop" },
-    "bench_drop":  { "x": 0.500, "y": 0.735, "key": "W",     "label": "Bench Drop" },
-    "team_planner":{ "x": 0.820, "y": 0.065, "key": "T",     "label": "Planner" },
-    "extra_action":{ "x": 0.055, "y": 0.075, "key": "G",     "label": "Extra" }
+    "reroll": {
+      "x": 0.949,
+      "y": 0.715,
+      "key": "Space",
+      "label": "Reroll"
+    },
+    "buy_xp": {
+      "x": 0.055,
+      "y": 0.889,
+      "key": "F",
+      "label": "Buy XP"
+    },
+    "shop_toggle": {
+      "x": 0.949,
+      "y": 0.9,
+      "key": "S",
+      "label": "Shop"
+    },
+    "shop_lock": {
+      "x": 0.855,
+      "y": 0.735,
+      "key": "A",
+      "label": "Lock"
+    },
+    "sell_zone": {
+      "x": 0.925,
+      "y": 0.56,
+      "key": "E",
+      "label": "Sell Zone"
+    },
+    "shop_1": {
+      "x": 0.3136,
+      "y": 0.19,
+      "key": "1",
+      "label": "Shop 1"
+    },
+    "shop_2": {
+      "x": 0.4652,
+      "y": 0.19,
+      "key": "2",
+      "label": "Shop 2"
+    },
+    "shop_3": {
+      "x": 0.6168,
+      "y": 0.19,
+      "key": "3",
+      "label": "Shop 3"
+    },
+    "shop_4": {
+      "x": 0.7684,
+      "y": 0.19,
+      "key": "4",
+      "label": "Shop 4"
+    },
+    "shop_5": {
+      "x": 0.92,
+      "y": 0.19,
+      "key": "5",
+      "label": "Shop 5"
+    },
+    "home_board": {
+      "x": 0.945,
+      "y": 0.165,
+      "key": "H",
+      "label": "Home"
+    },
+    "board_drop": {
+      "x": 0.5,
+      "y": 0.5,
+      "key": "W",
+      "label": "Board Drop"
+    },
+    "bench_drop": {
+      "x": 0.5,
+      "y": 0.735,
+      "key": "W",
+      "label": "Bench Drop"
+    },
+    "team_planner": {
+      "x": 0.875,
+      "y": 0.413,
+      "key": "T",
+      "label": "Planner"
+    },
+    "extra_action": {
+      "x": 0.055,
+      "y": 0.075,
+      "key": "G",
+      "label": "Extra"
+    }
   },
   "scouts": [
-    { "x": 0.945, "y": 0.165, "label": "P1" },
-    { "x": 0.945, "y": 0.245, "label": "P2" },
-    { "x": 0.945, "y": 0.325, "label": "P3" },
-    { "x": 0.945, "y": 0.405, "label": "P4" },
-    { "x": 0.945, "y": 0.485, "label": "P5" },
-    { "x": 0.945, "y": 0.565, "label": "P6" },
-    { "x": 0.945, "y": 0.645, "label": "P7" },
-    { "x": 0.945, "y": 0.725, "label": "P8" }
-  ]
+    {
+      "x": 0.945,
+      "y": 0.165,
+      "label": "P1"
+    },
+    {
+      "x": 0.945,
+      "y": 0.245,
+      "label": "P2"
+    },
+    {
+      "x": 0.945,
+      "y": 0.325,
+      "label": "P3"
+    },
+    {
+      "x": 0.945,
+      "y": 0.405,
+      "label": "P4"
+    },
+    {
+      "x": 0.945,
+      "y": 0.485,
+      "label": "P5"
+    },
+    {
+      "x": 0.945,
+      "y": 0.565,
+      "label": "P6"
+    },
+    {
+      "x": 0.945,
+      "y": 0.645,
+      "label": "P7"
+    },
+    {
+      "x": 0.945,
+      "y": 0.725,
+      "label": "P8"
+    }
+  ],
+  "regions": {
+    "shop_card_1": {
+      "x": 0.2406,
+      "y": 0.039,
+      "w": 0.146,
+      "h": 0.308
+    },
+    "shop_name_1": {
+      "x": 0.2436,
+      "y": 0.302,
+      "w": 0.104,
+      "h": 0.038
+    },
+    "shop_card_2": {
+      "x": 0.3922,
+      "y": 0.039,
+      "w": 0.146,
+      "h": 0.308
+    },
+    "shop_name_2": {
+      "x": 0.3952,
+      "y": 0.302,
+      "w": 0.104,
+      "h": 0.038
+    },
+    "shop_card_3": {
+      "x": 0.5438,
+      "y": 0.039,
+      "w": 0.146,
+      "h": 0.308
+    },
+    "shop_name_3": {
+      "x": 0.5468,
+      "y": 0.302,
+      "w": 0.104,
+      "h": 0.038
+    },
+    "shop_card_4": {
+      "x": 0.6954,
+      "y": 0.039,
+      "w": 0.146,
+      "h": 0.308
+    },
+    "shop_name_4": {
+      "x": 0.6984,
+      "y": 0.302,
+      "w": 0.104,
+      "h": 0.038
+    },
+    "shop_card_5": {
+      "x": 0.847,
+      "y": 0.039,
+      "w": 0.146,
+      "h": 0.308
+    },
+    "shop_name_5": {
+      "x": 0.85,
+      "y": 0.302,
+      "w": 0.104,
+      "h": 0.038
+    }
+  }
 }
