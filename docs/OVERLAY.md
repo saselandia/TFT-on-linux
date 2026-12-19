@@ -15,7 +15,7 @@ tft-linux data status     # muestra set, comps cargadas y avisos
 
 ## 2. Composiciones (JSON locales, sin scraping)
 
-Se buscan en `~/.config/tft-linux/comps/`, `./data/comps/`, `~/.local/share/tft-linux/comps/` y `/usr/{local/,}share/tft-linux/comps/`. Un archivo de usuario con el mismo nombre que uno incluido lo sustituye. Formato (ver `data/comps/ejemplos-set17.json`, que son **plantillas de ejemplo, no meta**):
+Se buscan en `~/.config/tft-linux/comps/`, `./data/comps/`, `~/.local/share/tft-linux/comps/` y `/usr/{local/,}share/tft-linux/comps/`. Un archivo de usuario con el mismo nombre que uno incluido lo sustituye. Formato (ver `data/comps/set19-meta.json`: comps del Set 19 resumidas de MetaTFT y PivotTFT, que hay que revisar en cada parche):
 
 ```json
 { "comps": [ {

@@ -1,0 +1,435 @@
+{
+  "_info": "Comps del Set 19 (TFT PC y Mobile comparten set). Datos públicos resumidos de MetaTFT y PivotTFT; actualízalos con cada parche. Nombres de objetos en inglés.",
+  "comps": [
+    {
+      "name": "Renegado Qiyana",
+      "tier": "S",
+      "notes": "Fuente: MetaTFT parche 19.2 (19-dic-2026). Top 4 ~62%. Niveles: 4 en 2-3, 5 en 3-1, 6 en 3-2, 7 en 3-5, 8 en 4-2 y luego 9. Componentes prioritarios: Guantes, Cinturón, Lágrima.",
+      "units": [
+        {
+          "name": "Qiyana",
+          "carry": true,
+          "items": [
+            "Hand Of Justice",
+            "Edge of Night",
+            "Deathblade"
+          ]
+        },
+        {
+          "name": "Evelynn",
+          "carry": true,
+          "items": [
+            "Jeweled Gauntlet",
+            "Rabadon's Deathcap",
+            "Hand Of Justice"
+          ]
+        },
+        {
+          "name": "Aurora",
+          "carry": true,
+          "items": [
+            "Jeweled Gauntlet",
+            "Spear of Shojin",
+            "Morellonomicon"
+          ]
+        },
+        {
+          "name": "Graves",
+          "items": [
+            "Sterak's Gage",
+            "Last Whisper"
+          ]
+        },
+        {
+          "name": "Kennen"
+        },
+        {
+          "name": "Gragas"
+        },
+        {
+          "name": "Ekko"
+        },
+        {
+          "name": "K'Sante"
+        },
+        {
+          "name": "Pyke"
+        }
+      ]
+    },
+    {
+      "name": "Ionic Spark + Jazz Jinx",
+      "tier": "S",
+      "notes": "Fuente: MetaTFT parche 19.2 (19-dic-2026). Top 4 ~58%. Niveles: 4 en 2-1, 5 en 2-5, 6 en 3-2, 7 en 3-5, 8 en 4-2. Componentes: Arco, Vara, Guantes.",
+      "traits": [
+        {
+          "name": "Ionic Spark",
+          "count": 3
+        },
+        {
+          "name": "Jazz",
+          "count": 3
+        }
+      ],
+      "units": [
+        {
+          "name": "Jinx",
+          "carry": true,
+          "items": [
+            "Guinsoo's Rageblade",
+            "Infinity Edge",
+            "Last Whisper"
+          ]
+        },
+        {
+          "name": "Yuumi",
+          "carry": true,
+          "items": [
+            "Jeweled Gauntlet",
+            "Morellonomicon",
+            "Void Staff"
+          ]
+        },
+        {
+          "name": "Mel",
+          "carry": true
+        },
+        {
+          "name": "Shyvana",
+          "items": [
+            "Gargoyle Stoneplate",
+            "Spirit Visage",
+            "Warmog's Armor"
+          ]
+        },
+        {
+          "name": "Smeech",
+          "items": [
+            "Thief's Gloves",
+            "Sterak's Gage"
+          ]
+        },
+        {
+          "name": "Annie"
+        },
+        {
+          "name": "Lucian"
+        },
+        {
+          "name": "Braum"
+        },
+        {
+          "name": "Galio"
+        }
+      ]
+    },
+    {
+      "name": "Pentakill Kayle",
+      "tier": "S",
+      "notes": "Fuente: MetaTFT parche 19.2 (19-dic-2026). Top 4 ~58%. Niveles: 4 en 2-3, 5 en 3-1, 6 en 3-2, 7 en 3-5, 8 en 4-2. Componentes: Vara, Cinturón, Arco.",
+      "traits": [
+        {
+          "name": "Pentakill",
+          "count": 3
+        }
+      ],
+      "units": [
+        {
+          "name": "Kayle",
+          "carry": true,
+          "items": [
+            "Jeweled Gauntlet",
+            "Guinsoo's Rageblade",
+            "Striker's Flail"
+          ]
+        },
+        {
+          "name": "Mel",
+          "carry": true,
+          "items": [
+            "Void Staff",
+            "Morellonomicon",
+            "Spear of Shojin"
+          ]
+        },
+        {
+          "name": "Locke",
+          "carry": true,
+          "items": [
+            "Edge of Night",
+            "Thief's Gloves",
+            "Jeweled Gauntlet"
+          ]
+        },
+        {
+          "name": "Yorick",
+          "items": [
+            "Gargoyle Stoneplate",
+            "Spirit Visage",
+            "Warmog's Armor"
+          ]
+        },
+        {
+          "name": "Olaf"
+        },
+        {
+          "name": "Bard"
+        },
+        {
+          "name": "Galio"
+        },
+        {
+          "name": "Swain"
+        },
+        {
+          "name": "Smeech"
+        }
+      ]
+    },
+    {
+      "name": "Guardaespaldas Jax (reroll)",
+      "tier": "S",
+      "notes": "Fuente: MetaTFT parche 19.2 (19-dic-2026). Reroll: se tira a nivel 6 en 3-2 buscando 3★ de Jax, Kennen, Lillia, Nasus y Seraphine; nivel 7 en 5-1. Componentes: Lágrima, Espada, Vara.",
+      "units": [
+        {
+          "name": "Jax",
+          "carry": true,
+          "items": [
+            "Titan's Resolve",
+            "Spear of Shojin",
+            "Bloodthirster"
+          ]
+        },
+        {
+          "name": "Seraphine",
+          "carry": true,
+          "items": [
+            "Morellonomicon",
+            "Void Staff",
+            "Spear of Shojin"
+          ]
+        },
+        {
+          "name": "Kennen",
+          "carry": true
+        },
+        {
+          "name": "Nasus",
+          "items": [
+            "Warmog's Armor",
+            "Spirit Visage",
+            "Gargoyle Stoneplate"
+          ]
+        },
+        {
+          "name": "Vi",
+          "items": [
+            "Thief's Gloves",
+            "Sterak's Gage"
+          ]
+        },
+        {
+          "name": "Lillia"
+        },
+        {
+          "name": "K'Sante"
+        },
+        {
+          "name": "Leona"
+        }
+      ]
+    },
+    {
+      "name": "Tirador Draven (reroll)",
+      "tier": "A",
+      "notes": "Fuente: PivotTFT parche 19.1 (19-dic-2026). Reroll a nivel 8 con Draven 3★. Rasgos: Tirador 3, Pentakill 3.",
+      "traits": [
+        {
+          "name": "Pentakill",
+          "count": 3
+        }
+      ],
+      "units": [
+        {
+          "name": "Draven",
+          "carry": true,
+          "items": [
+            "Blue Buff",
+            "Infinity Edge",
+            "Last Whisper"
+          ]
+        },
+        {
+          "name": "Viego",
+          "items": [
+            "Edge of Night",
+            "Hand of Justice",
+            "Infinity Edge"
+          ]
+        },
+        {
+          "name": "Braum"
+        },
+        {
+          "name": "Yorick"
+        },
+        {
+          "name": "Garen"
+        },
+        {
+          "name": "Yone"
+        },
+        {
+          "name": "Gnar"
+        },
+        {
+          "name": "Twisted Fate"
+        }
+      ]
+    },
+    {
+      "name": "K/DA Ahri",
+      "tier": "A",
+      "notes": "Fuente: PivotTFT parche 19.1 (19-dic-2026). Fast 8, nivel 9. Rasgos: K/DA 4, Coreógrafo 3.",
+      "traits": [
+        {
+          "name": "K/DA",
+          "count": 4
+        },
+        {
+          "name": "Coreógrafo",
+          "count": 3
+        }
+      ],
+      "units": [
+        {
+          "name": "Ahri",
+          "carry": true,
+          "items": [
+            "Jeweled Gauntlet",
+            "Spear of Shojin",
+            "Rabadon's Deathcap"
+          ]
+        },
+        {
+          "name": "Smeech"
+        },
+        {
+          "name": "Leona"
+        },
+        {
+          "name": "Mel"
+        },
+        {
+          "name": "Garen"
+        },
+        {
+          "name": "K'Sante"
+        },
+        {
+          "name": "Galio"
+        },
+        {
+          "name": "Swain"
+        },
+        {
+          "name": "Viego"
+        }
+      ]
+    },
+    {
+      "name": "Rock Kayle",
+      "tier": "B",
+      "notes": "Fuente: PivotTFT parche 19.1 (19-dic-2026). Fast 8. Rasgos: Rock 3, Pentakill 3.",
+      "traits": [
+        {
+          "name": "Rock",
+          "count": 3
+        },
+        {
+          "name": "Pentakill",
+          "count": 3
+        }
+      ],
+      "units": [
+        {
+          "name": "Kayle",
+          "carry": true,
+          "items": [
+            "Guinsoo's Rageblade",
+            "Jeweled Gauntlet",
+            "Striker's Flail"
+          ]
+        },
+        {
+          "name": "Mel"
+        },
+        {
+          "name": "Yorick"
+        },
+        {
+          "name": "Locke"
+        },
+        {
+          "name": "Swain"
+        },
+        {
+          "name": "Galio"
+        },
+        {
+          "name": "Bard"
+        },
+        {
+          "name": "Olaf"
+        }
+      ]
+    },
+    {
+      "name": "Pop playero Renekton (reroll)",
+      "tier": "B",
+      "notes": "Fuente: PivotTFT parche 19.1 (19-dic-2026). Reroll a nivel 8 con Renekton 3★. Rasgos: Pop playero 3, Golpeveloz 3.",
+      "traits": [
+        {
+          "name": "Pop playero",
+          "count": 3
+        },
+        {
+          "name": "Golpeveloz",
+          "count": 3
+        }
+      ],
+      "units": [
+        {
+          "name": "Renekton",
+          "carry": true,
+          "items": [
+            "Hand of Justice",
+            "Infinity Edge",
+            "Sterak's Gage"
+          ]
+        },
+        {
+          "name": "Vi"
+        },
+        {
+          "name": "Zac"
+        },
+        {
+          "name": "K'Sante"
+        },
+        {
+          "name": "Galio"
+        },
+        {
+          "name": "Bard"
+        },
+        {
+          "name": "Ashe"
+        },
+        {
+          "name": "Jax"
+        }
+      ]
+    }
+  ]
+}
