@@ -58,7 +58,7 @@ std::pair<int, int> infer_sold_unit(const SetData& set, const std::map<int, int>
 struct MetaOverlayModel {
     const SetData* set = nullptr;
     const std::vector<Comp>* comps = nullptr;
-    int comp_index = -1; // -1 = no comp chosen yet (F6/F7): nothing is highlighted
+    int comp_index = 0;
     bool panel_visible = false;
     bool highlight_shop = true;
     bool reader_active = false;
