@@ -500,7 +500,7 @@ SystemCommand TftInputEngine::on_key(SDL_Keycode key, uint16_t mod, bool down, b
         case SDLK_a:     trigger_named_tap("shop_lock", vp, "LOCK"); break;
         case SDLK_t:     trigger_named_tap("team_planner", vp, "PLAN"); break;
         case SDLK_g:     trigger_named_tap("extra_action", vp, "G"); break;
-        case SDLK_e:     trigger_sell_under_cursor(vp); break;
+        case SDLK_e:     trigger_sell_under_cursor(vp); sys.sold_unit = true; break;
         case SDLK_w:     trigger_deploy_or_bench_under_cursor(vp); break;
         case SDLK_q:     trigger_scout_step(-1, vp); break;
         case SDLK_r:     trigger_scout_step(+1, vp); break;

@@ -51,6 +51,7 @@ struct SystemCommand {
     bool prev_comp = false;         // F6
     bool capture_frame = false;     // F10: dump raw decoded frame to PNG (OCR calibration)
     bool shop_changed = false;      // reroll / buy / shop toggle / lock: rescan shop
+    bool sold_unit = false;         // E: the overlay infers which unit from the gold delta
 };
 
 class TftInputEngine {

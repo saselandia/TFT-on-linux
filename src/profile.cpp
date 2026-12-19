@@ -551,6 +551,19 @@ NormRect shop_cost_rect(const TftProfile& profile, int slot) {
     return r;
 }
 
+NormRect shop_trait_rect(const TftProfile& profile, int slot, int line) {
+    std::string id = "shop_trait_" + std::to_string(slot + 1) + "_" + std::to_string(line + 1);
+    if (auto it = profile.regions.find(id); it != profile.regions.end() && it->second.valid()) return it->second;
+    // Measured on TFT Mobile cards (2560x1448): up to 3 lines, bottom-aligned above the name banner
+    NormRect card = shop_card_rect(profile, slot);
+    NormRect r;
+    r.x = card.x + card.w * 0.168;
+    r.w = card.w * 0.76;
+    r.y = card.y + card.h * (0.394 + 0.1326 * line);
+    r.h = card.h * 0.1136;
+    return r;
+}
+
 NormRect profile_region(const TftProfile& profile, const std::string& id) {
     if (auto it = profile.regions.find(id); it != profile.regions.end() && it->second.valid()) return it->second;
     return NormRect{};

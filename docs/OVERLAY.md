@@ -85,4 +85,9 @@ La tienda sigue arriba: su posición la decide el juego.
 
 **Copias compradas.** Se cuenta una compra cuando una carta que se había leído como campeón X pasa a ser un hueco vacío (banner oscuro). Si tres o más huecos se vacían en menos de un segundo, se trata como una transición de pantalla y no se cuenta. En la tienda, cada carta muestra `×N` con las copias que tienes. Si comprarla completa un 2★ (3 copias) o un 3★ (9), la carta brilla en turquesa o dorado. El contador se pone a cero al empezar otra partida (la ronda vuelve a 1-x o baja el nivel).
 
-Limitación: no se sabe qué unidad vendes con `E`, así que las ventas no restan copias.
+
+**Rasgos de las cartas.** Las 2 o 3 líneas de rasgos que vienen en cada carta de la tienda se leen dos veces por campeón. Esos rasgos sustituyen a los de CommunityDragon, porque el set de móvil es distinto, y se guardan en `learned.json`. Las variantes que da el OCR ("Pentakili", "Arcanologo") se agrupan por parecido y se muestra la forma que más se ha leído; en caso de empate, la que lleva tilde.
+
+**Sinergias estimadas.** El panel suma los rasgos de los campeones distintos que has comprado y, si conoce los umbrales del rasgo, muestra cuántos te faltan para el siguiente. Es una estimación a partir de lo que compras, no la lectura del tablero.
+
+**Ventas (E).** Al pulsar E se mira cuánto oro sube en los 3 segundos siguientes. Una unidad de 1★ se vende por su coste; una de 2★, por 3·coste − 1 (si cuesta 1, por 3). Si solo hay una unidad tuya que encaje con esa subida, se restan sus copias; si encajan varias (por ejemplo, dos campeones de coste 1), no se toca el contador. Las ventas arrastrando con el ratón todavía no se detectan.

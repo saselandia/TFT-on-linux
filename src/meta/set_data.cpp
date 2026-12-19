@@ -388,18 +388,31 @@ size_t append_learned_champions(SetData& set, const std::string& path) {
     for (const auto& e : read_learned(path)) {
         if (!e.is_object() || !e.contains("name") || !e["name"].is_string()) continue;
         std::string name = e["name"].get<std::string>();
-        if (name.empty() || set.find_champion(name) >= 0) continue;
+        if (name.empty()) continue;
+        std::vector<std::string> traits;
+        if (e.contains("traits") && e["traits"].is_array()) {
+            for (const auto& t : e["traits"]) if (t.is_string()) traits.push_back(t.get<std::string>());
+        }
+        int cost = (e.contains("cost") && e["cost"].is_number_integer()) ? e["cost"].get<int>() : 0;
+        if (int idx = set.find_champion(name); idx >= 0) {
+            auto& ch = set.champions[static_cast<size_t>(idx)];
+            if (!traits.empty()) ch.traits = traits; // card traits win (TFT Mobile set differs from CDragon)
+            if (ch.cost <= 0 && cost > 0) ch.cost = cost;
+            continue;
+        }
         SetChampion ch;
         ch.api = "learned:" + name;
         ch.name = name;
-        ch.cost = (e.contains("cost") && e["cost"].is_number_integer()) ? e["cost"].get<int>() : 0;
+        ch.cost = cost;
+        ch.traits = std::move(traits);
         set.champions.push_back(std::move(ch));
         ++added;
     }
     return added;
 }
 
-bool save_learned_champion(const std::string& name, int cost, const std::string& path) {
+bool save_learned_champion(const std::string& name, int cost, const std::string& path,
+                           const std::vector<std::string>* traits) {
     json arr = read_learned(path);
     std::string key = normalize_for_match(name);
     bool updated = false;
@@ -407,10 +420,15 @@ bool save_learned_champion(const std::string& name, int cost, const std::string&
         if (e.is_object() && e.contains("name") && e["name"].is_string() &&
             normalize_for_match(e["name"].get<std::string>()) == key) {
             if (cost > 0) e["cost"] = cost;
+            if (traits && !traits->empty()) e["traits"] = *traits;
             updated = true;
         }
     }
-    if (!updated) arr.push_back({{"name", name}, {"cost", cost}});
+    if (!updated) {
+        json e = {{"name", name}, {"cost", cost}};
+        if (traits && !traits->empty()) e["traits"] = *traits;
+        arr.push_back(std::move(e));
+    }
     std::error_code ec;
     fs::create_directories(fs::path(path).parent_path(), ec);
     std::ofstream out(path, std::ios::trunc);

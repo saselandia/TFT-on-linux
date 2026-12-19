@@ -78,6 +78,8 @@ bool load_set_data(SetData& out, std::string* loaded_from = nullptr, std::string
 std::string learned_champions_path();
 // Appends learned names missing from `set` (api "learned:<name>"); returns how many were added
 size_t append_learned_champions(SetData& set, const std::string& path = learned_champions_path());
-bool save_learned_champion(const std::string& name, int cost, const std::string& path = learned_champions_path());
+// traits (optional): as printed on the card; they override CommunityDragon traits for that champion
+bool save_learned_champion(const std::string& name, int cost, const std::string& path = learned_champions_path(),
+                           const std::vector<std::string>* traits = nullptr);
 
 } // namespace tft

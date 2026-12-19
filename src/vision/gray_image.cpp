@@ -82,7 +82,7 @@ GrayImage extract_gray(const DecodedFrame& f, const NormRect& r) {
     return g;
 }
 
-GrayImage prepare_for_ocr(const GrayImage& src, int target_height) {
+GrayImage prepare_for_ocr(const GrayImage& src, int target_height, int fixed_threshold) {
     if (src.empty()) return {};
     double scale = std::max(1.0, static_cast<double>(target_height) / src.h);
     GrayImage up;
@@ -107,10 +107,10 @@ GrayImage prepare_for_ocr(const GrayImage& src, int target_height) {
 
     // Binarize with Otsu; TFT shop names are bright glyphs on a darker banner, so the
     // minority (text) class becomes black on white, which is what Tesseract expects.
-    uint8_t thr = otsu_threshold(up);
+    uint8_t thr = fixed_threshold >= 0 ? static_cast<uint8_t>(std::min(fixed_threshold, 255)) : otsu_threshold(up);
     size_t bright = 0;
     for (uint8_t v : up.px) bright += (v > thr);
-    bool text_is_bright = bright * 2 < up.px.size();
+    bool text_is_bright = fixed_threshold >= 0 || bright * 2 < up.px.size();
 
     const int pad = std::max(8, up.h / 4);
     GrayImage out;

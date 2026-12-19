@@ -19,6 +19,37 @@ namespace tft {
 class TftInputEngine;
 struct SystemCommand;
 
+// Canonical trait names: OCR spellings of the same trait ("Pentakili", "Pentakill") are merged by
+// fuzzy match and the most frequently read spelling (accents preferred on ties) is displayed.
+class TraitRegistry {
+public:
+    int canon(const std::string& spelling, bool vote = true); // trait id (adds unknown names)
+    const std::string& name(int id) const { return entries_[static_cast<size_t>(id)].best; }
+    size_t size() const { return entries_.size(); }
+
+private:
+    struct Entry {
+        std::map<std::string, int> votes;
+        std::string best;
+    };
+    std::vector<Entry> entries_;
+    NameMatcher matcher_;
+};
+
+struct SynergyCount {
+    std::string name;
+    int units = 0;
+    std::vector<int> breakpoints; // empty when the trait is unknown to CommunityDragon
+};
+
+// Unique owned champions -> trait counts (sorted by count desc). Champions without traits are skipped.
+std::vector<SynergyCount> estimate_synergies(const SetData& set, const std::map<int, int>& owned, TraitRegistry& reg);
+
+// TFT sell value of a champion of `cost` at `stars` (1★ = cost, 2★ = 3·cost - 1, 1-cost 2★ = 3)
+int sell_value(int cost, int stars);
+// Which owned champion was sold for `gold_delta`? Returns {champion, copies} or {-1, 0} when ambiguous.
+std::pair<int, int> infer_sold_unit(const SetData& set, const std::map<int, int>& owned, int gold_delta);
+
 // Everything the HUD needs to draw the OP.GG-style layer for one frame
 struct MetaOverlayModel {
     const SetData* set = nullptr;
@@ -32,6 +63,7 @@ struct MetaOverlayModel {
     // Copies bought this game (purchase = a shop slot that showed champion X turns into an empty banner)
     std::map<int, int> owned;
     size_t learned_total = 0;
+    std::vector<SynergyCount> synergies;
 
     const Comp* active_comp() const;
     bool wants_drawing() const;
@@ -83,7 +115,14 @@ private:
     // Purchases wait ~1 s: 3+ slots emptying together is a fade/loading screen, not buys
     std::vector<std::pair<int, std::chrono::steady_clock::time_point>> pending_buys_;
 
+    TraitRegistry traits_;
+    std::map<int, size_t> traits_applied_;  // champion -> card traits already applied/saved
+    bool sell_pending_ = false;
+    int sell_gold_before_ = -1;
+    std::chrono::steady_clock::time_point sell_at_{};
+
     void sync_snapshot();
+    void refresh_synergies();
 };
 
 // Purchase / new-game bookkeeping, exposed for tests. Returns champions bought in this update.

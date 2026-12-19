@@ -272,6 +272,20 @@ void draw_panel(cairo_t* cr, const ViewportTransform& vp, const MetaOverlayModel
         }
         y += text(cr, x, y, line, font("Sans", 10.5 * scale), kText, inner) + 6 * scale;
     }
+    if (!m.synergies.empty()) {
+        std::string line = "Sinergias (según compras): ";
+        for (size_t i = 0; i < m.synergies.size() && i < 8; ++i) {
+            const auto& s = m.synergies[i];
+            std::string n = std::to_string(s.units);
+            if (!s.breakpoints.empty()) {
+                int next = 0;
+                for (int b : s.breakpoints) if (b > s.units) { next = b; break; }
+                if (next) n += "/" + std::to_string(next);
+            }
+            line += (i ? " · " : "") + s.name + " " + n;
+        }
+        y += text(cr, x, y, line, font("Sans", 10.5 * scale), kText, inner) + 6 * scale;
+    }
     y += 2 * scale;
 
     const Comp* comp = m.active_comp();
@@ -481,6 +495,78 @@ void draw_meta_overlay(cairo_t* cr, const ViewportTransform& vp, const TftProfil
 
 // ---------------------------------------------------------------------------------------------
 
+int TraitRegistry::canon(const std::string& spelling, bool vote) {
+    if (spelling.empty()) return -1;
+    NameMatch m = matcher_.match(spelling, 0.8);
+    int id = m.index;
+    if (id < 0) {
+        id = static_cast<int>(entries_.size());
+        entries_.push_back({});
+        matcher_.add(id, spelling);
+    }
+    auto& e = entries_[static_cast<size_t>(id)];
+    if (!vote && !e.best.empty()) return id;
+    int v = ++e.votes[spelling];
+    auto has_accent = [](const std::string& s) {
+        for (unsigned char c : s) if (c >= 0x80) return true;
+        return false;
+    };
+    if (e.best.empty()) {
+        e.best = spelling;
+    } else if (spelling != e.best) {
+        int bv = e.votes[e.best];
+        if (v > bv || (v == bv && has_accent(spelling) && !has_accent(e.best))) e.best = spelling;
+    }
+    return id;
+}
+
+std::vector<SynergyCount> estimate_synergies(const SetData& set, const std::map<int, int>& owned, TraitRegistry& reg) {
+    std::map<int, int> counts;
+    for (const auto& [c, n] : owned) {
+        if (n <= 0 || c < 0 || c >= static_cast<int>(set.champions.size())) continue;
+        std::vector<int> seen;
+        for (const auto& t : set.champions[static_cast<size_t>(c)].traits) {
+            int id = reg.canon(t, false);
+            if (id < 0 || std::find(seen.begin(), seen.end(), id) != seen.end()) continue;
+            seen.push_back(id);
+            counts[id]++;
+        }
+    }
+    std::vector<SynergyCount> out;
+    for (const auto& [id, n] : counts) {
+        SynergyCount s;
+        s.name = reg.name(id);
+        s.units = n;
+        if (int ti = set.find_trait(s.name); ti >= 0) s.breakpoints = set.traits[static_cast<size_t>(ti)].breakpoints;
+        out.push_back(std::move(s));
+    }
+    std::stable_sort(out.begin(), out.end(), [](const auto& a, const auto& b) { return a.units > b.units; });
+    return out;
+}
+
+int sell_value(int cost, int stars) {
+    if (cost <= 0) return -1;
+    if (stars <= 1) return cost;
+    if (stars == 2) return cost == 1 ? 3 : 3 * cost - 1;
+    return cost == 1 ? 9 : 9 * cost - 1;
+}
+
+std::pair<int, int> infer_sold_unit(const SetData& set, const std::map<int, int>& owned, int gold_delta) {
+    std::pair<int, int> found{-1, 0};
+    int matches = 0;
+    for (const auto& [c, n] : owned) {
+        if (n <= 0 || c < 0 || c >= static_cast<int>(set.champions.size())) continue;
+        int cost = set.champions[static_cast<size_t>(c)].cost;
+        for (int stars = 1; stars <= 3; ++stars) {
+            int copies = stars == 1 ? 1 : stars == 2 ? 3 : 9;
+            if (n < copies || sell_value(cost, stars) != gold_delta) continue;
+            found = {c, copies};
+            ++matches;
+        }
+    }
+    return matches == 1 ? found : std::pair<int, int>{-1, 0};
+}
+
 std::string MetaOverlayController::init(bool enabled, const std::string& ocr_langs) {
     enabled_ = enabled;
     model_ = MetaOverlayModel{};
@@ -496,6 +582,10 @@ std::string MetaOverlayController::init(bool enabled, const std::string& ocr_lan
     model_.learned_total = learned;
     learned_synced_ = 0;
     seen_version_ = 0;
+    traits_ = TraitRegistry{};
+    traits_applied_.clear();
+    sell_pending_ = false;
+    for (const auto& t : set_.traits) traits_.canon(t.name);
     prev_slots_ = {};
     prev_stats_ = HudStats{};
     std::vector<std::string> warnings;
@@ -566,6 +656,11 @@ void MetaOverlayController::handle(const SystemCommand& cmd, const DecodedFrame&
         input.push_toast("Comp: " + comps_[static_cast<size_t>(model_.comp_index)].name, kGold);
     }
     if (cmd.shop_changed) reader_.request_rescan();
+    if (cmd.sold_unit) {
+        sell_pending_ = true;
+        sell_gold_before_ = model_.shop.stats.gold;
+        sell_at_ = std::chrono::steady_clock::now();
+    }
     input_ = &input;
 }
 
@@ -601,10 +696,47 @@ void MetaOverlayController::sync_snapshot() {
         model_.learned_total++;
         if (input_) input_->push_toast("Nuevo campeón aprendido: " + l.name, kAccent, 3.0);
     }
+    // Traits read from the cards override CDragon ones (the mobile set differs) and are persisted
+    for (const auto& [c, traits] : snap.card_traits) {
+        if (c < 0 || c >= static_cast<int>(set_.champions.size())) continue;
+        size_t& applied = traits_applied_[c];
+        if (traits.size() <= applied) continue;
+        applied = traits.size();
+        std::vector<std::string> canon;
+        for (const auto& t : traits) canon.push_back(traits_.name(traits_.canon(t)));
+        auto& ch = set_.champions[static_cast<size_t>(c)];
+        ch.traits = canon;
+        save_learned_champion(ch.name, ch.cost, learned_champions_path(), &canon);
+        refresh_synergies();
+    }
+
+    // Sell (E): the gold jump tells which owned unit left (only when unambiguous)
+    if (sell_pending_) {
+        double age = std::chrono::duration<double>(std::chrono::steady_clock::now() - sell_at_).count();
+        int g = snap.stats.gold;
+        if (sell_gold_before_ >= 0 && g > sell_gold_before_) {
+            sell_pending_ = false;
+            auto [c, copies] = infer_sold_unit(set_, model_.owned, g - sell_gold_before_);
+            if (c >= 0) {
+                int& n = model_.owned[c];
+                n -= copies;
+                LOGI("overlay", "Sold %s (%d copies, +%d gold)", set_.champions[static_cast<size_t>(c)].name.c_str(),
+                     copies, g - sell_gold_before_);
+                if (n <= 0) model_.owned.erase(c);
+                refresh_synergies();
+            } else {
+                LOGD("overlay", "Sell of %d gold: no unique owned unit matches", g - sell_gold_before_);
+            }
+        } else if (age > 3.0) {
+            sell_pending_ = false;
+        }
+    }
+
     if (snap.version != seen_version_) {
         seen_version_ = snap.version;
         if (looks_like_new_game(prev_stats_, snap.stats)) {
             model_.owned.clear();
+            model_.synergies.clear();
             LOGI("overlay", "New game detected: copies counter reset");
         }
         std::map<int, int> scratch;
@@ -627,6 +759,7 @@ void MetaOverlayController::sync_snapshot() {
                 pending_buys_.erase(pending_buys_.begin());
                 if (c >= 0 && c < static_cast<int>(set_.champions.size())) {
                     int n = ++model_.owned[c];
+                    refresh_synergies();
                     const std::string& name = set_.champions[static_cast<size_t>(c)].name;
                     LOGI("overlay", "Bought %s (%d copies)", name.c_str(), n);
                     if (input_ && (n == 3 || n == 9)) input_->push_toast(name + (n == 3 ? " ★★" : " ★★★"), kGold, 3.0);
@@ -635,6 +768,10 @@ void MetaOverlayController::sync_snapshot() {
         }
     }
     model_.shop = std::move(snap);
+}
+
+void MetaOverlayController::refresh_synergies() {
+    model_.synergies = estimate_synergies(set_, model_.owned, traits_);
 }
 
 const MetaOverlayModel& MetaOverlayController::model() {

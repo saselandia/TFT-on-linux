@@ -53,10 +53,14 @@ struct LearnedChampion {
     int cost = 0;
 };
 
+// Trait names printed on the card (localized, as the client shows them)
+using ChampionTraits = std::map<int, std::vector<std::string>>;
+
 struct ShopSnapshot {
     std::array<ShopSlotReading, kShopSlots> slots{};
     HudStats stats;
     std::vector<LearnedChampion> learned; // indices start at the set size passed to start()
+    ChampionTraits card_traits;           // champion index -> traits read from its shop card
     uint64_t version = 0;   // bumps whenever any slot, stat or learned name changes
     uint64_t ocr_runs = 0;
     bool ocr_ready = false;
@@ -79,6 +83,10 @@ ShopSlotReading read_shop_slot(OcrEngine& ocr, const NameMatcher& matcher, const
 bool read_stat_region(OcrEngine& digits, const std::string& id, const GrayImage& crop, HudStats& stats,
                       std::string* raw_out = nullptr);
 int read_cost(OcrEngine& digits, const GrayImage& crop);
+// "Pentakill E" -> "Pentakill", "lonic Spark > |" -> "Ionic Spark", garbage -> ""
+std::string clean_trait_line(const std::string& raw, int confidence);
+// Reads the (up to 3) trait lines of one card
+std::vector<std::string> read_card_traits(OcrEngine& ocr, const std::array<GrayImage, 3>& lines);
 
 // Passive live reader. feed() runs on the render thread and only computes tiny block
 // signatures of the 5 name strips (~every 120 ms) and the HUD counters (~every 0.5 s);
@@ -106,6 +114,7 @@ private:
         int slot = 0;          // 0..4 shop slot, 100+k stat region k
         GrayImage crop;
         GrayImage cost_crop;
+        std::array<GrayImage, 3> trait_crops;
     };
 
     void worker_loop(std::string langs);
@@ -115,6 +124,7 @@ private:
     size_t base_champions_ = 0;
     bool learn_ = true;
     std::map<std::string, int> sightings_; // worker only: normalized name -> clean reads
+    std::map<int, int> trait_reads_;       // worker only: champion -> card trait reads done
     std::thread worker_;
     std::atomic<bool> stop_{false};
 

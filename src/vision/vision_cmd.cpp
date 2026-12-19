@@ -13,6 +13,7 @@
 
 #include <cairo/cairo.h>
 
+#include <array>
 #include <cstdio>
 #include <filesystem>
 
@@ -95,6 +96,13 @@ int run_vision_cmd(const AppConfig& cfg) {
         std::printf("  shop_%d  rect(%.3f,%.3f %.3fx%.3f)  ocr=\"%s\" conf=%d cost=%d  -> %s (%.2f)\n",
                     i + 1, r.x, r.y, r.w, r.h, rd.raw.c_str(), rd.confidence, rd.cost, champ, rd.score);
         if (rd.champion >= 0) ++matched;
+        if (!rd.blank) {
+            std::array<GrayImage, 3> lines;
+            for (int l = 0; l < 3; ++l) lines[static_cast<size_t>(l)] = extract_gray(frame, shop_trait_rect(profile, i, l));
+            std::string tl;
+            for (const auto& t : read_card_traits(ocr, lines)) tl += (tl.empty() ? "" : ", ") + t;
+            std::printf("          rasgos: %s\n", tl.empty() ? "-" : tl.c_str());
+        }
         if (!cfg.vision_dump.empty()) {
             fs::path d = cfg.vision_dump;
             save_gray_png(crop, (d / ("shop_" + std::to_string(i + 1) + "_crop.png")).string());

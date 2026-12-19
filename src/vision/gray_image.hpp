@@ -23,7 +23,9 @@ struct GrayImage {
 GrayImage extract_gray(const DecodedFrame& frame, const NormRect& r);
 
 // Bilinear upscale + optional inversion (light-on-dark text -> dark-on-light for Tesseract)
-GrayImage prepare_for_ocr(const GrayImage& src, int target_height = 64);
+// fixed_threshold >= 0: pixels brighter than it are text (white glyphs over busy splash art,
+// where Otsu would split the artwork instead of the text)
+GrayImage prepare_for_ocr(const GrayImage& src, int target_height = 64, int fixed_threshold = -1);
 
 // Cheap 16x4 block-mean signature used to detect shop changes without running OCR
 std::vector<uint8_t> region_signature(const GrayImage& g);

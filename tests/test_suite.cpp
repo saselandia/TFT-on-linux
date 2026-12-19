@@ -575,6 +575,54 @@ void test_vision_phase2() {
     EXPECT_TRUE(looks_like_new_game(s1, s2));
     EXPECT_TRUE(!looks_like_new_game(s2, s1));
 
+    // Card trait lines
+    EXPECT_EQ(clean_trait_line("Pentakill = -", 55), std::string("Pentakill"));
+    EXPECT_EQ(clean_trait_line("lonic Spark aN", 81), std::string("Ionic Spark"));
+    EXPECT_EQ(clean_trait_line("Pop playero", 96), std::string("Pop playero"));
+    EXPECT_EQ(clean_trait_line("e “NV", 17), std::string());
+    EXPECT_EQ(clean_trait_line("o", 60), std::string());
+
+    TraitRegistry reg;
+    int p1 = reg.canon("Pentakili");
+    int p2 = reg.canon("Pentakill");
+    int p3 = reg.canon("Pentakill");
+    EXPECT_EQ(p1, p2);
+    EXPECT_EQ(p2, p3);
+    EXPECT_EQ(reg.name(p1), std::string("Pentakill"));
+    int ar1 = reg.canon("Arcanologo");
+    int ar2 = reg.canon("Arcanólogo");
+    EXPECT_EQ(ar1, ar2);
+    EXPECT_EQ(reg.name(ar1), std::string("Arcanólogo")); // accents win ties
+    EXPECT_TRUE(reg.canon("Rock") != p1);
+
+    // Synergies and sells from owned copies
+    SetData syn;
+    auto add_champ = [&](const char* n, int cost, std::vector<std::string> tr) {
+        SetChampion c;
+        c.name = n;
+        c.cost = cost;
+        c.traits = std::move(tr);
+        syn.champions.push_back(c);
+    };
+    add_champ("Olaf", 1, {"Pentakill", "Rock", "Coloso"});
+    add_champ("Karthus", 2, {"Pentakill", "Arcanólogo"});
+    add_champ("Zoe", 1, {"Pop playero", "Arcanologo"});
+    std::map<int, int> own = {{0, 3}, {1, 1}, {2, 1}};
+    auto syns = estimate_synergies(syn, own, reg);
+    EXPECT_TRUE(!syns.empty());
+    EXPECT_EQ(syns[0].units, 2); // Pentakill or Arcanólogo: unique champions, not copies
+    int pk = 0;
+    for (const auto& s : syns) if (s.name == "Pentakill") pk = s.units;
+    EXPECT_EQ(pk, 2);
+    EXPECT_EQ(sell_value(1, 1), 1);
+    EXPECT_EQ(sell_value(1, 2), 3);
+    EXPECT_EQ(sell_value(3, 2), 8);
+    EXPECT_EQ(infer_sold_unit(syn, own, 2).first, 1);   // only Karthus sells for 2
+    EXPECT_EQ(infer_sold_unit(syn, own, 1).first, -1);  // Olaf or Zoe: ambiguous
+    auto olaf2 = infer_sold_unit(syn, own, 3);           // Olaf 2★
+    EXPECT_EQ(olaf2.first, 0);
+    EXPECT_EQ(olaf2.second, 3);
+
     // Learned names persist and become matchable champions
     namespace fs = std::filesystem;
     fs::path tmp = fs::temp_directory_path() / ("tft-learned-" + std::to_string(::getpid()) + ".json");

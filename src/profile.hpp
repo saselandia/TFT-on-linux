@@ -80,6 +80,8 @@ NormRect shop_card_rect(const TftProfile& profile, int slot);
 NormRect shop_name_rect(const TftProfile& profile, int slot);
 // Cost digit at the right end of the name banner ("shop_cost_N" or derived from the card rect)
 NormRect shop_cost_rect(const TftProfile& profile, int slot);
+// Trait line `line` (0..2, top to bottom) printed over the card art ("shop_trait_N_L" or derived)
+NormRect shop_trait_rect(const TftProfile& profile, int slot, int line);
 // Named region or an invalid rect (w == 0) when the profile does not define it
 NormRect profile_region(const TftProfile& profile, const std::string& id);
 

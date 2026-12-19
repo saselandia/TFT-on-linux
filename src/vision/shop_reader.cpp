@@ -135,6 +135,49 @@ bool read_stat_region(OcrEngine& digits, const std::string& id, const GrayImage&
     return true;
 }
 
+std::string clean_trait_line(const std::string& raw, int confidence) {
+    if (confidence < 25) return {};
+    // Split on spaces; keep leading tokens that are real words, stop at the first garbage token
+    std::vector<std::string> kept;
+    size_t i = 0;
+    while (i < raw.size()) {
+        while (i < raw.size() && raw[i] == ' ') ++i;
+        size_t j = raw.find(' ', i);
+        if (j == std::string::npos) j = raw.size();
+        std::string tok = raw.substr(i, j - i);
+        i = j;
+        if (tok.empty()) continue;
+        int letters = 0;
+        bool bad = false;
+        for (unsigned char c : tok) {
+            if (std::isalpha(c) || c >= 0x80) ++letters;
+            else if (c != '/' && c != '-' && c != '\'' && c != '.') bad = true;
+        }
+        if (bad || letters < 2 || (!kept.empty() && letters < 3)) break;
+        kept.push_back(tok);
+    }
+    if (kept.empty()) return {};
+    std::string out;
+    for (const auto& k : kept) out += (out.empty() ? "" : " ") + k;
+    if (out[0] == 'l' && out.size() > 1 && std::islower(static_cast<unsigned char>(out[1]))) out[0] = 'I'; // l/I
+    if (!std::isupper(static_cast<unsigned char>(out[0]))) return {};
+    std::string n = normalize_for_match(out);
+    return (n.size() >= 2 && n.size() <= 20) ? out : std::string{};
+}
+
+std::vector<std::string> read_card_traits(OcrEngine& ocr, const std::array<GrayImage, 3>& lines) {
+    std::vector<std::string> out;
+    for (const auto& crop : lines) {
+        if (crop.empty()) continue;
+        int conf = 0;
+        std::string raw = ocr.read_line(prepare_for_ocr(crop, 64, 200), &conf);
+        std::string t = clean_trait_line(raw, conf);
+        LOGD("vision", "trait line '%s' (conf %d) -> '%s'", raw.c_str(), conf, t.c_str());
+        if (!t.empty()) out.push_back(t);
+    }
+    return out;
+}
+
 ShopReader::~ShopReader() {
     stop();
 }
@@ -145,6 +188,7 @@ void ShopReader::start(const SetData& set, const std::string& langs, bool learn)
     base_champions_ = set.champions.size();
     learn_ = learn;
     sightings_.clear();
+    trait_reads_.clear();
     stop_.store(false);
     {
         std::lock_guard<std::mutex> lk(mu_);
@@ -193,6 +237,7 @@ void ShopReader::feed(const DecodedFrame& frame, const TftProfile& profile) {
             j.slot = i;
             j.crop = std::move(crop);
             j.cost_crop = extract_gray(frame, shop_cost_rect(profile, i));
+            for (int l = 0; l < 3; ++l) j.trait_crops[static_cast<size_t>(l)] = extract_gray(frame, shop_trait_rect(profile, i, l));
             jobs.push_back(std::move(j));
         }
     }
@@ -302,6 +347,21 @@ void ShopReader::worker_loop(std::string langs) {
         }
         if (!r.blank && digits_ok) r.cost = read_cost(digits, job.cost_crop);
         learn_name(r);
+        // Card traits: read each champion's traits twice (merging) so the panel can estimate synergies
+        if (r.champion >= 0 && trait_reads_[r.champion] < 2) {
+            trait_reads_[r.champion]++;
+            auto traits = read_card_traits(ocr, job.trait_crops);
+            if (!traits.empty()) {
+                std::lock_guard<std::mutex> lk(mu_);
+                auto& dst = snap_.card_traits[r.champion];
+                for (auto& t : traits) {
+                    bool dup = false;
+                    for (const auto& d : dst) dup |= normalize_for_match(d) == normalize_for_match(t);
+                    if (!dup && dst.size() < 3) dst.push_back(t);
+                }
+                snap_.version++;
+            }
+        }
         LOGD("vision", "shop_%d: '%s' -> %d (%.2f, conf %d, cost %d%s)", job.slot + 1, r.raw.c_str(),
              r.champion, r.score, r.confidence, r.cost, r.blank ? ", blank" : "");
         std::lock_guard<std::mutex> lk(mu_);
