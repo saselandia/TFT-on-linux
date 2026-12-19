@@ -135,15 +135,24 @@ void HudOverlay::render(
         return;
     }
 
+    bool size_changed = !tex_ || tex_w_ != vp.win_w || tex_h_ != vp.win_h;
     if (!ensure_surface(renderer, vp.win_w, vp.win_h)) return;
+
+    auto now = std::chrono::steady_clock::now();
+    bool animating = calibrating || has_effects;
+    if (!animating && !size_changed && has_content_ &&
+        now - last_raster_ < std::chrono::milliseconds(33)) {
+        SDL_RenderCopy(renderer, tex_, nullptr, nullptr);
+        return;
+    }
+    last_raster_ = now;
+    has_content_ = true;
 
     std::memset(pixels_.data(), 0, pixels_.size());
     int stride = tex_w_ * 4;
     cairo_surface_t* surf = cairo_image_surface_create_for_data(
         pixels_.data(), CAIRO_FORMAT_ARGB32, tex_w_, tex_h_, stride);
     cairo_t* cr = cairo_create(surf);
-
-    auto now = std::chrono::steady_clock::now();
 
     // 1. Calibration backdrop grid + Bench/Board split line
     if (calibrating) {
@@ -375,7 +384,7 @@ void HudOverlay::render(
     if (calibrating) {
         std::string help =
             "CALIBRATION: Drag any handle OR hover over a TFT button & press its key "
-            "(D=Reroll, F, E, S, A, T, G, Space/H=Home, 1-5, Shift+1..8 Scouts, Shift+B Board, Shift+N Bench)  •  F9 / Esc saves";
+            "(Space/D=Reroll, F, E, S, A, T, G, H=Home, 1-5, Shift+1..8 Scouts, Shift+B Board, Shift+N Bench)  •  F9 / Esc saves";
         draw_pill(cr, vp.win_w * 0.5, vp.win_h - 24.0, help, "Sans Bold 9",
                   0x0B1320E8u, 0xF5C542EEu, 0xFEF08AFFu, 14.0, 6.0);
     }

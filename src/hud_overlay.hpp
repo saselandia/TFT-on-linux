@@ -6,6 +6,7 @@
 #include "video_decoder.hpp"
 
 #include <SDL2/SDL.h>
+#include <chrono>
 #include <string>
 
 namespace tft {
@@ -48,6 +49,10 @@ private:
     int tex_h_ = 0;
     std::vector<uint8_t> pixels_;
     IconCache icons_;
+    // Static HUD (badges, status bar, meta panel) is re-rasterized at most ~30 Hz; the cached
+    // texture is still composited every frame. Ripples/toasts/calibration force full rate.
+    std::chrono::steady_clock::time_point last_raster_{};
+    bool has_content_ = false;
 };
 
 } // namespace tft

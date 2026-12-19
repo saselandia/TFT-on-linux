@@ -30,7 +30,7 @@ Los nombres pueden ir en español, inglés o `apiName` (sin importar tildes ni m
 
 ## 3. Lector de tienda (Tesseract spa+eng)
 
-- Cada ~120 ms se calcula una firma de 16×4 bloques de la franja del nombre de cada carta (plano Y del frame, sin conversión). Solo cuando una franja **cambia y se estabiliza**, o tras `D`/`1–5`/`S`/`Tab`/`A`, se manda ese recorte a un hilo que ejecuta Tesseract (PSM 7, LSTM, sin diccionarios) y luego hace *fuzzy matching* contra los nombres del set.
+- Cada ~120 ms se calcula una firma de 16×4 bloques de la franja del nombre de cada carta (plano Y del frame, sin conversión). Solo cuando una franja **cambia y se estabiliza**, o tras `Espacio`/`D`/`1–5`/`S`/`Tab`/`A`, se manda ese recorte a un hilo que ejecuta Tesseract (PSM 7, LSTM, sin diccionarios) y luego hace *fuzzy matching* contra los nombres del set.
 - El matching ignora tildes y símbolos, y compara contra la mejor ventana del texto leído (la moneda o el coste alrededor del nombre no estorban). Los nombres de 3 letras (Zed, Jax, Vex) exigen coincidencia exacta.
 - Compilar sin OCR: `meson setup build -Docr=disabled` (el resto del overlay sigue funcionando).
 

@@ -141,6 +141,29 @@ void TftInputEngine::on_mouse_motion(double wx, double wy, const ViewportTransfo
     uint16_t fw = static_cast<uint16_t>(vp.frame_w);
     uint16_t fh = static_cast<uint16_t>(vp.frame_h);
 
+    auto now = std::chrono::steady_clock::now();
+    if (right_pressed_ && !right_tactician_down_ &&
+        now - right_press_time_ > std::chrono::milliseconds(150)) {
+        right_tactician_down_ = true;
+        sink_.send_touch(proto::MotionAction::Down, proto::kPointerIdTftRightClick, fx, fy, fw, fh, 1.0f);
+        last_move_sent_ = now;
+        return;
+    }
+    if (!left_down_ && !right_tactician_down_) return;
+    if (now - last_move_sent_ < std::chrono::microseconds(4000)) {
+        move_pending_ = true;
+        pending_fx_ = fx;
+        pending_fy_ = fy;
+        pending_fw_ = fw;
+        pending_fh_ = fh;
+        return;
+    }
+    send_drag_moves(fx, fy, fw, fh);
+}
+
+void TftInputEngine::send_drag_moves(int32_t fx, int32_t fy, uint16_t fw, uint16_t fh) {
+    last_move_sent_ = std::chrono::steady_clock::now();
+    move_pending_ = false;
     if (left_down_) {
         sink_.send_touch(proto::MotionAction::Move, proto::kPointerIdMouse,
                          fx, fy, fw, fh, 1.0f, proto::kButtonNone, proto::kButtonPrimary);
@@ -149,6 +172,13 @@ void TftInputEngine::on_mouse_motion(double wx, double wy, const ViewportTransfo
         sink_.send_touch(proto::MotionAction::Move, proto::kPointerIdTftRightClick,
                          fx, fy, fw, fh, 1.0f);
     }
+}
+
+void TftInputEngine::flush_pending_motion() {
+    if (move_pending_ && (left_down_ || right_tactician_down_)) {
+        send_drag_moves(pending_fx_, pending_fy_, pending_fw_, pending_fh_);
+    }
+    move_pending_ = false;
 }
 
 bool TftInputEngine::handle_calibration_mouse_down(double nx, double ny) {
@@ -215,6 +245,7 @@ void TftInputEngine::on_mouse_button(uint8_t button, bool down, uint16_t mod,
     uint16_t fw = static_cast<uint16_t>(vp.frame_w);
     uint16_t fh = static_cast<uint16_t>(vp.frame_h);
 
+    move_pending_ = false;
     if (button == SDL_BUTTON_LEFT) {
         left_down_ = down;
         sink_.send_touch(down ? proto::MotionAction::Down : proto::MotionAction::Up,
@@ -229,12 +260,21 @@ void TftInputEngine::on_mouse_button(uint8_t button, bool down, uint16_t mod,
         bool alt_held = (mod & KMOD_ALT) != 0;
         if (!alt_held && mode_ == InputMode::Game && profile_.right_click_moves_tactician) {
             // PC TFT muscle memory: Right-Click moves Tactician / steers on Carousel!
-            right_tactician_down_ = down;
-            sink_.send_touch(down ? proto::MotionAction::Down : proto::MotionAction::Up,
-                             proto::kPointerIdTftRightClick, fx, fy, fw, fh,
-                             down ? 1.0f : 0.0f);
+            // Like PC: every press is a clean, complete tap right away (same path as the hotkeys,
+            // 30 ms hold) so TFT Mobile always registers it. Holding the button and moving the
+            // mouse for >150 ms switches to follow mode (steer on Carousel).
             if (down) {
+                right_pressed_ = true;
+                right_press_time_ = std::chrono::steady_clock::now();
+                gestures_.enqueue_tap(fx, fy, fw, fh, 30, proto::kPointerIdTftRightClick);
                 push_tap_effect(cursor_nx_, cursor_ny_, "Move", kColorEmerald);
+            } else {
+                if (right_tactician_down_) {
+                    sink_.send_touch(proto::MotionAction::Up, proto::kPointerIdTftRightClick,
+                                     fx, fy, fw, fh, 0.0f);
+                }
+                right_tactician_down_ = false;
+                right_pressed_ = false;
             }
         } else {
             sink_.send_back_or_screen_on(down ? proto::KeyAction::Down : proto::KeyAction::Up);
@@ -357,6 +397,7 @@ bool TftInputEngine::handle_calibration_key(SDL_Keycode key, uint16_t mod) {
     }
 
     switch (key) {
+        case SDLK_SPACE:
         case SDLK_d:     snap_point("reroll"); return true;
         case SDLK_f:     snap_point("buy_xp"); return true;
         case SDLK_e:     snap_point("sell_zone"); return true;
@@ -364,7 +405,6 @@ bool TftInputEngine::handle_calibration_key(SDL_Keycode key, uint16_t mod) {
         case SDLK_a:     snap_point("shop_lock"); return true;
         case SDLK_t:     snap_point("team_planner"); return true;
         case SDLK_g:     snap_point("extra_action"); return true;
-        case SDLK_SPACE:
         case SDLK_h:     snap_point("home_board"); return true;
         case SDLK_1:     snap_point("shop_1"); return true;
         case SDLK_2:     snap_point("shop_2"); return true;
@@ -447,7 +487,8 @@ SystemCommand TftInputEngine::on_key(SDL_Keycode key, uint16_t mod, bool down, b
     }
 
     switch (key) {
-        case SDLK_d:     trigger_named_tap("reroll", vp, "D"); break;
+        case SDLK_SPACE:
+        case SDLK_d:     trigger_named_tap("reroll", vp, "REROLL"); break;
         case SDLK_f:     trigger_named_tap("buy_xp", vp, "F"); break;
         case SDLK_1:     trigger_named_tap("shop_1", vp, "1"); break;
         case SDLK_2:     trigger_named_tap("shop_2", vp, "2"); break;
@@ -463,12 +504,11 @@ SystemCommand TftInputEngine::on_key(SDL_Keycode key, uint16_t mod, bool down, b
         case SDLK_w:     trigger_deploy_or_bench_under_cursor(vp); break;
         case SDLK_q:     trigger_scout_step(-1, vp); break;
         case SDLK_r:     trigger_scout_step(+1, vp); break;
-        case SDLK_SPACE:
         case SDLK_h:     trigger_home_board(vp); break;
         default: break;
     }
     switch (key) {
-        case SDLK_d: case SDLK_1: case SDLK_2: case SDLK_3: case SDLK_4: case SDLK_5:
+        case SDLK_d: case SDLK_SPACE: case SDLK_1: case SDLK_2: case SDLK_3: case SDLK_4: case SDLK_5:
         case SDLK_s: case SDLK_TAB: case SDLK_a:
             sys.shop_changed = true;
             break;

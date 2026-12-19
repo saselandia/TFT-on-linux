@@ -75,6 +75,8 @@ public:
     void on_mouse_wheel(float dx, float dy, const ViewportTransform& vp);
     SystemCommand on_key(SDL_Keycode key, uint16_t mod, bool down, bool repeat, const ViewportTransform& vp);
     void on_text_input(const char* utf8);
+    // Sends the newest coalesced drag position (call once after each SDL event batch)
+    void flush_pending_motion();
 
     // Visual effects & toasts for HUD rendering
     void push_toast(const std::string& text, uint32_t accent_rgba = 0x38BDF8FFu, double sec = 2.2);
@@ -108,7 +110,19 @@ private:
     double cursor_nx_ = 0.5;
     double cursor_ny_ = 0.5;
     bool left_down_ = false;
-    bool right_tactician_down_ = false;
+    bool right_tactician_down_ = false; // follow mode: held touch tracks the cursor (carousel)
+    bool right_pressed_ = false;
+    std::chrono::steady_clock::time_point right_press_time_{};
+
+    // Drag-move coalescing: high-polling mice emit up to 1000 motion events/s; flooding Android's
+    // input queue with touch MOVEs makes drags lag behind the cursor. Cap at ~250 Hz, keep newest.
+    std::chrono::steady_clock::time_point last_move_sent_{};
+    bool move_pending_ = false;
+    int32_t pending_fx_ = 0;
+    int32_t pending_fy_ = 0;
+    uint16_t pending_fw_ = 0;
+    uint16_t pending_fh_ = 0;
+    void send_drag_moves(int32_t fx, int32_t fy, uint16_t fw, uint16_t fh);
 
     // Calibration drag state
     std::string calib_drag_id_;

@@ -266,6 +266,7 @@ int run_demo_session(const AppConfig& cfg) {
                 default: break;
             }
         }
+        input.flush_pending_motion();
 
         auto now = std::chrono::steady_clock::now();
         double dt = std::chrono::duration<double>(now - prev_time).count();
@@ -608,6 +609,7 @@ int run_play_session(const AppConfig& cfg) {
             }
             got_ev = (SDL_PollEvent(&ev) != 0);
         }
+        input.flush_pending_motion();
 
         if (video.consume_latest_frame(last_seq, cur_frame)) {
             last_seq = cur_frame.sequence;
