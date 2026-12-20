@@ -102,9 +102,9 @@ ShopSlotReading read_shop_slot(OcrEngine& ocr, const NameMatcher& matcher, const
 int read_cost(OcrEngine& digits, const GrayImage& crop) {
     if (crop.empty() || is_blank_banner(crop)) return 0;
     int conf = 0;
-    std::string t = digits.read_line(prepare_for_ocr(crop), &conf);
+    std::string t = digits.read_line(prepare_for_ocr(crop, 64, 180), &conf);
     int a, b;
-    if (conf < 60 || parse_counter(t, a, b) != 1) return 0;
+    if (conf < 45 || parse_counter(t, a, b) != 1) return 0;
     return (a >= 1 && a <= 7) ? a : 0;
 }
 
@@ -112,7 +112,8 @@ bool read_stat_region(OcrEngine& digits, const std::string& id, const GrayImage&
                       std::string* raw_out) {
     if (crop.empty()) return false;
     int conf = 0;
-    std::string t = digits.read_line(prepare_for_ocr(crop), &conf);
+    int fixed_thr = (id == "gold" || id == "xp") ? 165 : -1;
+    std::string t = digits.read_line(prepare_for_ocr(crop, 64, fixed_thr), &conf);
     if (raw_out) *raw_out = t;
     if (conf < 55) return false;
     int a, b;
@@ -231,7 +232,16 @@ std::vector<AugmentHit> find_augments(OcrEngine& ocr, const NameMatcher& matcher
                                       const NormRect& br) {
     std::vector<AugmentHit> hits;
     if (band.empty() || matcher.empty()) return hits;
-    auto lines = ocr.read_sparse_lines(band);
+    // Binarize bright white augment titles on dark cards to crisp black-on-white
+    // while keeping exact band.w x band.h dimensions so bounding boxes map 1:1.
+    GrayImage bin;
+    bin.w = band.w;
+    bin.h = band.h;
+    bin.px.resize(band.px.size());
+    for (size_t i = 0; i < band.px.size(); ++i) {
+        bin.px[i] = (band.px[i] > 180) ? 0 : 255;
+    }
+    auto lines = ocr.read_sparse_lines(bin);
     auto to_hit = [&](int idx, int x, int y, int w, int h) {
         AugmentHit a;
         a.name = tiers[static_cast<size_t>(idx)].display();
@@ -245,6 +255,8 @@ std::vector<AugmentHit> find_augments(OcrEngine& ocr, const NameMatcher& matcher
     std::vector<bool> used(lines.size(), false);
     for (size_t i = 0; i < lines.size(); ++i) {
         if (used[i] || normalize_for_match(lines[i].text).size() < 4) continue;
+        // Skip description sentences (augment titles never end with a period)
+        if (!lines[i].text.empty() && lines[i].text.back() == '.') continue;
         NameMatch best = matcher.match(lines[i].text, 0.80);
         int bx = lines[i].x, by = lines[i].y, bw = lines[i].w, bh = lines[i].h;
         // Wrapped names: join with the next line just below that overlaps horizontally
