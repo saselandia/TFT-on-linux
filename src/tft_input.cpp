@@ -429,6 +429,7 @@ SystemCommand TftInputEngine::on_key(SDL_Keycode key, uint16_t mod, bool down, b
         if (key == SDLK_F2) { sys.toggle_status_bar = true; return sys; }
         if (key == SDLK_F3) { sys.toggle_meta_panel = true; return sys; }
         if (key == SDLK_F5) { sys.toggle_screen_power = true; return sys; }
+        if (ctrl && key == SDLK_F7) { sys.pick_suggested_comp = true; return sys; }
         if (key == SDLK_F6) { sys.prev_comp = true; return sys; }
         if (key == SDLK_F7) { sys.next_comp = true; return sys; }
         if (key == SDLK_F10) { sys.capture_frame = true; return sys; }

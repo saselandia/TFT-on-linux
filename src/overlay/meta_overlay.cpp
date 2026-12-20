@@ -1,5 +1,7 @@
 #include "overlay/meta_overlay.hpp"
 
+#include <set>
+
 #include "log.hpp"
 #include "meta/augments.hpp"
 #include "meta/comps_update.hpp"
@@ -16,6 +18,7 @@
 #include <cstdio>
 #include <ctime>
 #include <filesystem>
+#include <set>
 
 namespace fs = std::filesystem;
 
@@ -243,7 +246,7 @@ void draw_panel(cairo_t* cr, const ViewportTransform& vp, const MetaOverlayModel
     std::string title = "TFT META";
     if (m.set && !m.set->set_mutator.empty()) title += " · Set " + std::to_string(m.set->set_number);
     y += text(cr, x, y, title, font("Sans Bold", 15 * scale), kGold);
-    y += text(cr, x, y, "F3 ocultar · F6/F7 cambiar comp · F10 captura", font("Sans", 10 * scale), kMuted) + 6 * scale;
+    y += text(cr, x, y, "F3 ocultar · F6/F7 cambiar comp · Ctrl+F7 sugerida · F10 captura", font("Sans", 10 * scale), kMuted) + 6 * scale;
 
     // Live HUD counters (Phase 2): round, gold + interest, level/XP, streak
     const HudStats& st = m.shop.stats;
@@ -310,6 +313,25 @@ void draw_panel(cairo_t* cr, const ViewportTransform& vp, const MetaOverlayModel
             line += (i ? " · " : "") + s.name + " " + n;
         }
         y += text(cr, x, y, line, font("Sans", 10.5 * scale), kText, inner) + 6 * scale;
+    }
+    // Which comp to go for: ranked by the units you already bought (+ what the shop offers)
+    if (m.comps && !m.suggestions.empty()) {
+        bool any = false;
+        for (const auto& f : m.suggestions) any |= f.have > 0;
+        y += section_title(cr, x, y, any ? "COMPS SUGERIDAS · Ctrl+F7 elegir la 1ª"
+                                            : "COMPS SUGERIDAS · compra unidades y se ordenan solas", scale);
+        for (size_t i = 0; i < m.suggestions.size() && i < 3; ++i) {
+            const CompFit& f = m.suggestions[i];
+            const Comp& c = (*m.comps)[static_cast<size_t>(f.index)];
+            std::string line = (c.tier.empty() ? "" : c.tier + " · ") + c.name + " — " + std::to_string(f.have) + "/" +
+                               std::to_string(f.total);
+            if (f.carry_owned) line += " · carry ✓";
+            if (f.in_shop) line += " · " + std::to_string(f.in_shop) + " en tienda";
+            if (f.index == m.comp_index) line += "  ◀ activa";
+            y += text(cr, x, y, line, font(f.index == m.comp_index ? "Sans Bold" : "Sans", 10.5 * scale),
+                      f.index == m.comp_index ? kGold : kText, inner) + 2 * scale;
+        }
+        y += 6 * scale;
     }
     y += 2 * scale;
 
@@ -730,6 +752,19 @@ void MetaOverlayController::handle(const SystemCommand& cmd, const DecodedFrame&
         model_.comp_index = (model_.comp_index + (cmd.next_comp ? 1 : n - 1)) % n;
         input.push_toast("Comp: " + comps_[static_cast<size_t>(model_.comp_index)].name, kGold);
     }
+    if (cmd.pick_suggested_comp) {
+        sync_snapshot();
+        const CompFit* best = model_.suggestions.empty() ? nullptr : &model_.suggestions.front();
+        if (best && best->have > 0) {
+            model_.comp_index = best->index;
+            suggest_toasted_ = best->index;
+            input.push_toast("Comp sugerida: " + comps_[static_cast<size_t>(best->index)].name + " (" +
+                                 std::to_string(best->have) + "/" + std::to_string(best->total) + " unidades)",
+                             kGold, 3.0);
+        } else {
+            input.push_toast("Aún no has comprado unidades de ninguna comp", 0xF59E0BFFu);
+        }
+    }
     if (cmd.shop_changed) reader_.request_rescan();
     if (cmd.sold_unit) {
         sell_pending_ = true;
@@ -822,6 +857,7 @@ void MetaOverlayController::sync_snapshot() {
         if (looks_like_new_game(prev_stats_, snap.stats)) {
             model_.owned.clear();
             model_.synergies.clear();
+            suggest_toasted_ = -1;
             LOGI("overlay", "New game detected: copies counter reset");
         }
         std::map<int, int> scratch;
@@ -853,10 +889,72 @@ void MetaOverlayController::sync_snapshot() {
         }
     }
     model_.shop = std::move(snap);
+    refresh_suggestions();
 }
 
 void MetaOverlayController::refresh_synergies() {
     model_.synergies = estimate_synergies(set_, model_.owned, traits_);
+}
+
+void MetaOverlayController::refresh_suggestions() {
+    model_.suggestions = rank_comps(comps_, model_.owned, model_.shop.slots);
+    if (model_.suggestions.empty()) return;
+    // Tell once when another comp clearly fits better than the one highlighted (never switch on our own)
+    const CompFit& best = model_.suggestions.front();
+    if (best.index == model_.comp_index || best.have < 3 || best.index == suggest_toasted_) return;
+    int active_have = 0;
+    for (const auto& f : model_.suggestions) if (f.index == model_.comp_index) active_have = f.have;
+    if (best.have <= active_have) return;
+    suggest_toasted_ = best.index;
+    if (input_) {
+        input_->push_toast("Encaja mejor: " + comps_[static_cast<size_t>(best.index)].name + " (" +
+                               std::to_string(best.have) + "/" + std::to_string(best.total) + ") · Ctrl+F7",
+                           kAccent, 4.0);
+    }
+}
+
+std::vector<CompFit> rank_comps(const std::vector<Comp>& comps, const std::map<int, int>& owned,
+                                const std::array<ShopSlotReading, kShopSlots>& shop) {
+    std::vector<CompFit> out;
+    for (size_t i = 0; i < comps.size(); ++i) {
+        const Comp& c = comps[i];
+        std::set<int> ids;
+        std::set<int> carries;
+        for (const auto& u : c.units) {
+            if (u.champion < 0) continue;
+            ids.insert(u.champion);
+            if (u.carry) carries.insert(u.champion);
+        }
+        for (int e : c.early_ids) if (e >= 0) ids.insert(e);
+        CompFit f;
+        f.index = static_cast<int>(i);
+        f.total = static_cast<int>(ids.size());
+        for (int id : ids) {
+            auto it = owned.find(id);
+            bool have = it != owned.end() && it->second > 0;
+            if (have) {
+                f.have++;
+                // Copies matter: a 2★ (3+ copies) is worth more than a single copy
+                f.score += 1.0 + (it->second >= 3 ? 0.5 : 0.0);
+                if (carries.count(id)) {
+                    f.score += 1.0;
+                    f.carry_owned = true;
+                }
+            } else {
+                for (const auto& s : shop) {
+                    if (s.champion == id) {
+                        f.in_shop++;
+                        f.score += 0.25;
+                        break;
+                    }
+                }
+            }
+        }
+        f.score += c.tier == "S" ? 0.3 : c.tier == "A" ? 0.2 : c.tier == "B" ? 0.1 : 0.0;
+        out.push_back(f);
+    }
+    std::stable_sort(out.begin(), out.end(), [](const CompFit& a, const CompFit& b) { return a.score > b.score; });
+    return out;
 }
 
 const MetaOverlayModel& MetaOverlayController::model() {

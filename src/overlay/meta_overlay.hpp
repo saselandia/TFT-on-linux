@@ -54,6 +54,19 @@ int sell_value(int cost, int stars);
 // Which owned champion was sold for `gold_delta`? Returns {champion, copies} or {-1, 0} when ambiguous.
 std::pair<int, int> infer_sold_unit(const SetData& set, const std::map<int, int>& owned, int gold_delta);
 
+// How well a comp fits what you already bought (and what the shop offers right now)
+struct CompFit {
+    int index = -1;      // into the comps vector
+    double score = 0;
+    int have = 0;        // distinct comp units you own
+    int total = 0;       // distinct comp units (core + early)
+    int in_shop = 0;     // comp units in the current shop that you don't own yet
+    bool carry_owned = false;
+};
+// Comps sorted best-first: owned units count most (carries double), shop units a little, tier breaks ties
+std::vector<CompFit> rank_comps(const std::vector<Comp>& comps, const std::map<int, int>& owned,
+                                const std::array<ShopSlotReading, kShopSlots>& shop);
+
 // Everything the HUD needs to draw the OP.GG-style layer for one frame
 struct MetaOverlayModel {
     const SetData* set = nullptr;
@@ -68,6 +81,7 @@ struct MetaOverlayModel {
     std::map<int, int> owned;
     size_t learned_total = 0;
     std::vector<SynergyCount> synergies;
+    std::vector<CompFit> suggestions; // rank_comps() of the current game
 
     const Comp* active_comp() const;
     bool wants_drawing() const;
@@ -124,9 +138,11 @@ private:
     bool sell_pending_ = false;
     int sell_gold_before_ = -1;
     std::chrono::steady_clock::time_point sell_at_{};
+    int suggest_toasted_ = -1; // last comp announced as "fits better" (one toast per change)
 
     void sync_snapshot();
     void refresh_synergies();
+    void refresh_suggestions();
 };
 
 // Purchase / new-game bookkeeping, exposed for tests. Returns champions bought in this update.

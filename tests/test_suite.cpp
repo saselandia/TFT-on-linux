@@ -479,6 +479,40 @@ void test_set_data_and_comps() {
     }
 }
 
+
+// Comp suggestions: owned units (carries double) decide, the shop and tier only break ties
+void test_comp_suggestions() {
+    auto unit = [](const char* n, int c, bool carry = false) {
+        CompUnit u;
+        u.name = n;
+        u.champion = c;
+        u.carry = carry;
+        return u;
+    };
+    std::vector<Comp> comps(3);
+    comps[0].name = "S sin nada"; comps[0].tier = "S";
+    comps[0].units = {unit("A", 0, true), unit("B", 1)};
+    comps[1].name = "B con carry"; comps[1].tier = "B";
+    comps[1].units = {unit("C", 2, true), unit("D", 3), unit("E", 4)};
+    comps[2].name = "A con dos"; comps[2].tier = "A";
+    comps[2].units = {unit("D", 3), unit("E", 4), unit("F", 5)};
+    std::array<ShopSlotReading, kShopSlots> shop{};
+    std::map<int, int> owned;
+    auto r = rank_comps(comps, owned, shop);
+    EXPECT_EQ(r.size(), static_cast<size_t>(3));
+    EXPECT_EQ(r[0].index, 0); // nothing bought: tier order
+    owned[2] = 1;
+    owned[3] = 1;
+    shop[0].champion = 4;
+    r = rank_comps(comps, owned, shop);
+    EXPECT_EQ(r[0].index, 1); // carry C + D owned, E in shop
+    EXPECT_EQ(r[0].have, 2);
+    EXPECT_EQ(r[0].total, 3);
+    EXPECT_TRUE(r[0].carry_owned);
+    EXPECT_EQ(r[0].in_shop, 1);
+    EXPECT_EQ(r[1].index, 2);
+}
+
 // End-to-end: demo arena renders real names on shop cards -> crop -> Tesseract -> fuzzy match
 void test_shop_ocr_on_demo_frame() {
     OcrEngine ocr;
@@ -815,6 +849,7 @@ int main() {
     test_vision_phase2();
     test_phase3();
     test_augment_tiers();
+    test_comp_suggestions();
 
     if (g_failures == 0) {
         std::printf("ALL TFTLINUX TESTS PASSED!\n");
