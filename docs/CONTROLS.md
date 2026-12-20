@@ -27,6 +27,7 @@
 | **`F3`** | Panel meta estilo OP.GG (ver [OVERLAY.md](OVERLAY.md)) |
 | **`F6`** / **`F7`** | Composición anterior / siguiente en el overlay |
 | **`Ctrl+F7`** | Elegir la composición sugerida (la que mejor encaja con lo que has comprado) |
+| **`Ctrl+F6`** | Lista de comps del panel F3: según mis unidades ↔ mejores del meta |
 | **`F10`** | Guardar el frame crudo del móvil para calibrar el OCR de la tienda |
 | **`F4`** o **`Alt + Clic Derecho`** | Enviar botón **Android `BACK`** |
 | **`F5`** | Encender / Apagar pantalla física del móvil (`SET_DISPLAY_POWER`) |

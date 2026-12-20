@@ -186,6 +186,7 @@ int run_demo_session(const AppConfig& cfg) {
     ViewportTransform vp;
     DecodedFrame frame;
     bool running = true;
+    bool panel_click_held = false; // left button went down on the F3 panel
     bool fullscreen = cfg.fullscreen;
     auto prev_time = std::chrono::steady_clock::now();
     int verify_frames = 0;
@@ -225,6 +226,18 @@ int run_demo_session(const AppConfig& cfg) {
                     break;
                 case SDL_MOUSEBUTTONDOWN:
                 case SDL_MOUSEBUTTONUP:
+                    // Left clicks on the F3 panel (comp tabs/rows) stay on the PC; the release goes with them
+                    if (ev.button.button == SDL_BUTTON_LEFT) {
+                        if (ev.type == SDL_MOUSEBUTTONDOWN && input.mode() == InputMode::Game &&
+                            meta.click(ev.button.x * dpi_sx, ev.button.y * dpi_sy, input)) {
+                            panel_click_held = true;
+                            break;
+                        }
+                        if (ev.type == SDL_MOUSEBUTTONUP && panel_click_held) {
+                            panel_click_held = false;
+                            break;
+                        }
+                    }
                     input.on_mouse_button(ev.button.button, ev.type == SDL_MOUSEBUTTONDOWN,
                                           static_cast<uint16_t>(SDL_GetModState()),
                                           ev.button.x * dpi_sx, ev.button.y * dpi_sy, vp);
@@ -528,6 +541,7 @@ int run_play_session(const AppConfig& cfg) {
     uint64_t last_seq = 0;
     ViewportTransform vp;
     bool running = true;
+    bool panel_click_held = false; // left button went down on the F3 panel
     bool fullscreen = cfg.fullscreen;
     auto last_flex_resize = std::chrono::steady_clock::now();
 
@@ -576,6 +590,18 @@ int run_play_session(const AppConfig& cfg) {
                     break;
                 case SDL_MOUSEBUTTONDOWN:
                 case SDL_MOUSEBUTTONUP:
+                    // Left clicks on the F3 panel (comp tabs/rows) stay on the PC; the release goes with them
+                    if (ev.button.button == SDL_BUTTON_LEFT) {
+                        if (ev.type == SDL_MOUSEBUTTONDOWN && input.mode() == InputMode::Game &&
+                            meta.click(ev.button.x * dpi_sx, ev.button.y * dpi_sy, input)) {
+                            panel_click_held = true;
+                            break;
+                        }
+                        if (ev.type == SDL_MOUSEBUTTONUP && panel_click_held) {
+                            panel_click_held = false;
+                            break;
+                        }
+                    }
                     input.on_mouse_button(ev.button.button, ev.type == SDL_MOUSEBUTTONDOWN,
                                           static_cast<uint16_t>(SDL_GetModState()),
                                           ev.button.x * dpi_sx, ev.button.y * dpi_sy, vp);

@@ -246,7 +246,7 @@ void draw_panel(cairo_t* cr, const ViewportTransform& vp, const MetaOverlayModel
     std::string title = "TFT META";
     if (m.set && !m.set->set_mutator.empty()) title += " · Set " + std::to_string(m.set->set_number);
     y += text(cr, x, y, title, font("Sans Bold", 15 * scale), kGold);
-    y += text(cr, x, y, "F3 ocultar · F6/F7 cambiar comp · Ctrl+F7 sugerida · F10 captura", font("Sans", 10 * scale), kMuted) + 6 * scale;
+    y += text(cr, x, y, "F3 ocultar · F6/F7 cambiar comp · clic en una comp para elegirla · F10 captura", font("Sans", 10 * scale), kMuted) + 6 * scale;
 
     // Live HUD counters (Phase 2): round, gold + interest, level/XP, streak
     const HudStats& st = m.shop.stats;
@@ -314,22 +314,62 @@ void draw_panel(cairo_t* cr, const ViewportTransform& vp, const MetaOverlayModel
         }
         y += text(cr, x, y, line, font("Sans", 10.5 * scale), kText, inner) + 6 * scale;
     }
-    // Which comp to go for: ranked by the units you already bought (+ what the shop offers)
+    // Which comp to go for: two clickable tabs, then clickable rows (click = make it the active comp)
     if (m.comps && !m.suggestions.empty()) {
+        // Panel content is drawn in a group at the same origin, so window coords == drawing coords
+        const double tab_h = 20 * scale;
+        double tx = x;
+        const char* tabs[2] = {"Según mis unidades", "Mejores del meta"};
+        for (int t = 0; t < 2; ++t) {
+            bool on = m.suggest_mode == t;
+            double tw = 0;
+            cairo_save(cr);
+            cairo_push_group(cr);
+            text(cr, 0, 0, tabs[t], font("Sans Bold", 10.5 * scale), 0, -1, false, &tw);
+            cairo_pattern_destroy(cairo_pop_group(cr));
+            cairo_restore(cr);
+            double bw = tw + 16 * scale;
+            rounded_rect(cr, tx, y, bw, tab_h, 6 * scale);
+            set_rgba(cr, on ? 0xC89B3CFFu : 0x1E293BFFu);
+            cairo_fill(cr);
+            text(cr, tx + 8 * scale, y + 2 * scale, tabs[t], font("Sans Bold", 10.5 * scale), on ? 0x0A1220FFu : kText);
+            PanelHit h;
+            h.x0 = tx; h.y0 = y; h.x1 = tx + bw; h.y1 = y + tab_h;
+            h.suggest_mode = t;
+            m.hits.push_back(h);
+            tx += bw + 6 * scale;
+        }
+        y += tab_h + 4 * scale;
+
+        std::vector<CompFit> rows = m.suggestions;
+        if (m.suggest_mode == 1) {
+            auto rank = [](const std::string& t) { return t == "S" ? 0 : t == "A" ? 1 : t == "B" ? 2 : t == "C" ? 3 : 4; };
+            std::stable_sort(rows.begin(), rows.end(), [&](const CompFit& a, const CompFit& b) {
+                return rank((*m.comps)[static_cast<size_t>(a.index)].tier) < rank((*m.comps)[static_cast<size_t>(b.index)].tier);
+            });
+        }
         bool any = false;
-        for (const auto& f : m.suggestions) any |= f.have > 0;
-        y += section_title(cr, x, y, any ? "COMPS SUGERIDAS · Ctrl+F7 elegir la 1ª"
-                                            : "COMPS SUGERIDAS · compra unidades y se ordenan solas", scale);
-        for (size_t i = 0; i < m.suggestions.size() && i < 3; ++i) {
-            const CompFit& f = m.suggestions[i];
+        for (const auto& f : rows) any |= f.have > 0 || f.in_shop > 0;
+        std::string hint = m.suggest_mode == 1 ? "Clic para elegir · Ctrl+F6 cambia de lista"
+                         : any ? "Por lo que compras y la tienda · clic para elegir · Ctrl+F7 la 1ª"
+                               : "Compra unidades y se ordenan solas · clic para elegir";
+        y += text(cr, x, y, hint, font("Sans", 9.5 * scale), kMuted, inner) + 3 * scale;
+        size_t max_rows = m.suggest_mode == 1 ? 5 : 3;
+        for (size_t i = 0; i < rows.size() && i < max_rows; ++i) {
+            const CompFit& f = rows[i];
             const Comp& c = (*m.comps)[static_cast<size_t>(f.index)];
-            std::string line = (c.tier.empty() ? "" : c.tier + " · ") + c.name + " — " + std::to_string(f.have) + "/" +
-                               std::to_string(f.total);
+            std::string line = (c.tier.empty() ? "" : c.tier + " · ") + c.name;
+            if (f.have > 0 || m.suggest_mode == 0) line += " — " + std::to_string(f.have) + "/" + std::to_string(f.total);
             if (f.carry_owned) line += " · carry ✓";
             if (f.in_shop) line += " · " + std::to_string(f.in_shop) + " en tienda";
             if (f.index == m.comp_index) line += "  ◀ activa";
+            double row_y = y;
             y += text(cr, x, y, line, font(f.index == m.comp_index ? "Sans Bold" : "Sans", 10.5 * scale),
-                      f.index == m.comp_index ? kGold : kText, inner) + 2 * scale;
+                      f.index == m.comp_index ? kGold : kText, inner) + 3 * scale;
+            PanelHit h;
+            h.x0 = x; h.y0 = row_y - 1 * scale; h.x1 = x + inner; h.y1 = y;
+            h.comp = f.index;
+            m.hits.push_back(h);
         }
         y += 6 * scale;
     }
@@ -533,6 +573,7 @@ cairo_surface_t* IconCache::get(const std::string& rel) {
 
 void draw_meta_overlay(cairo_t* cr, const ViewportTransform& vp, const TftProfile& profile,
                        const MetaOverlayModel& m, IconCache& icons) {
+    m.hits.clear();
     double t = std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count();
     double pulse = 0.5 + 0.5 * std::sin(t * 4.0);
     double scale = std::clamp(vp.dst_h / 1080.0, 0.75, 1.8);
@@ -752,6 +793,11 @@ void MetaOverlayController::handle(const SystemCommand& cmd, const DecodedFrame&
         model_.comp_index = (model_.comp_index + (cmd.next_comp ? 1 : n - 1)) % n;
         input.push_toast("Comp: " + comps_[static_cast<size_t>(model_.comp_index)].name, kGold);
     }
+    if (cmd.toggle_suggest_mode) {
+        model_.suggest_mode = 1 - model_.suggest_mode;
+        model_.panel_visible = true;
+        input.push_toast(model_.suggest_mode ? "Comps: mejores del meta" : "Comps: según mis unidades", kGold);
+    }
     if (cmd.pick_suggested_comp) {
         sync_snapshot();
         const CompFit* best = model_.suggestions.empty() ? nullptr : &model_.suggestions.front();
@@ -894,6 +940,22 @@ void MetaOverlayController::sync_snapshot() {
 
 void MetaOverlayController::refresh_synergies() {
     model_.synergies = estimate_synergies(set_, model_.owned, traits_);
+}
+
+bool MetaOverlayController::click(double wx, double wy, TftInputEngine& input) {
+    if (!enabled_ || !model_.panel_visible) return false;
+    for (const auto& h : model_.hits) {
+        if (wx < h.x0 || wx > h.x1 || wy < h.y0 || wy > h.y1) continue;
+        if (h.suggest_mode >= 0) {
+            model_.suggest_mode = h.suggest_mode;
+        } else if (h.comp >= 0 && h.comp < static_cast<int>(comps_.size())) {
+            model_.comp_index = h.comp;
+            suggest_toasted_ = h.comp;
+            input.push_toast("Comp: " + comps_[static_cast<size_t>(h.comp)].name, kGold);
+        }
+        return true;
+    }
+    return false;
 }
 
 void MetaOverlayController::refresh_suggestions() {
