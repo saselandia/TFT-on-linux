@@ -136,8 +136,9 @@ TftProfile make_builtin_profile(const std::string& name) {
     p.regions["gold"]   = {0.946, 0.870, 0.038, 0.068};
     p.regions["level"]  = {0.082, 0.916, 0.032, 0.050};
     p.regions["xp"]     = {0.025, 0.785, 0.056, 0.035};
-    p.regions["round"]  = {0.362, 0.002, 0.036, 0.036};
-    p.regions["streak"] = {0.912, 0.818, 0.024, 0.035};
+    p.regions["round"]      = {0.362, 0.002, 0.036, 0.036};
+    p.regions["round_open"] = {0.320, 0.002, 0.044, 0.036};
+    p.regions["streak"]     = {0.912, 0.818, 0.024, 0.035};
     for (int i = 0; i < 8; ++i) {
         p.scouts.push_back({0.972, 0.165 + i * 0.080, "P" + std::to_string(i + 1)});
     }

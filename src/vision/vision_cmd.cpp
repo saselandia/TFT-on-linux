@@ -119,6 +119,10 @@ int run_vision_cmd(const AppConfig& cfg) {
             GrayImage crop = extract_gray(frame, r);
             std::string raw;
             bool ok = read_stat_region(digits, id, crop, st, &raw);
+            if (!ok && std::string(id) == "round") {
+                NormRect ro = profile_region(profile, "round_open");
+                if (ro.valid()) ok = read_stat_region(digits, id, extract_gray(frame, ro), st, &raw);
+            }
             std::printf("  %-7s rect(%.3f,%.3f %.3fx%.3f)  ocr=\"%s\"%s\n", id, r.x, r.y, r.w, r.h, raw.c_str(),
                         ok ? "" : "  (rechazado)");
             if (!cfg.vision_dump.empty()) {

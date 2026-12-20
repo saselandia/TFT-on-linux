@@ -115,7 +115,8 @@ bool read_stat_region(OcrEngine& digits, const std::string& id, const GrayImage&
     int fixed_thr = (id == "gold" || id == "xp") ? 165 : -1;
     std::string t = digits.read_line(prepare_for_ocr(crop, 64, fixed_thr), &conf);
     if (raw_out) *raw_out = t;
-    if (conf < 55) return false;
+    int min_conf = (id == "gold" || id == "level" || id == "streak") ? 15 : 55;
+    if (conf < min_conf) return false;
     int a, b;
     int n = parse_counter(t, a, b);
     if (id == "gold" && n == 1 && a <= 999) {
@@ -255,8 +256,10 @@ std::vector<AugmentHit> find_augments(OcrEngine& ocr, const NameMatcher& matcher
     std::vector<bool> used(lines.size(), false);
     for (size_t i = 0; i < lines.size(); ++i) {
         if (used[i] || normalize_for_match(lines[i].text).size() < 4) continue;
-        // Skip description sentences (augment titles never end with a period)
+        // Skip description sentences below the card title band or containing sentence breaks
+        if (lines[i].y > static_cast<int>(band.h * 0.54)) continue;
         if (!lines[i].text.empty() && lines[i].text.back() == '.') continue;
+        if (lines[i].text.size() > 14 && lines[i].text.find(". ") != std::string::npos) continue;
         NameMatch best = matcher.match(lines[i].text, 0.80);
         int bx = lines[i].x, by = lines[i].y, bw = lines[i].w, bh = lines[i].h;
         // Wrapped names: join with the next line just below that overlaps horizontally
@@ -353,7 +356,8 @@ void ShopReader::feed(const DecodedFrame& frame, const TftProfile& profile) {
     if (std::chrono::duration<double>(now - last_stats_sample_).count() >= kStatsIntervalSec) {
         last_stats_sample_ = now;
         for (size_t k = 0; k < kStatRegions.size(); ++k) {
-            NormRect r = profile_region(profile, kStatRegions[k]);
+            const char* id = kStatRegions[k];
+            NormRect r = profile_region(profile, id);
             if (!r.valid()) continue;
             GrayImage crop = extract_gray(frame, r);
             if (crop.empty()) continue;
@@ -366,6 +370,10 @@ void ShopReader::feed(const DecodedFrame& frame, const TftProfile& profile) {
                 Job j;
                 j.slot = 100 + static_cast<int>(k);
                 j.crop = std::move(crop);
+                if (std::string(id) == "round") {
+                    NormRect ro = profile_region(profile, "round_open");
+                    if (ro.valid()) j.cost_crop = extract_gray(frame, ro);
+                }
                 jobs.push_back(std::move(j));
             }
         }
@@ -480,6 +488,9 @@ void ShopReader::worker_loop(std::string langs) {
             }
             std::string raw;
             bool got = read_stat_region(digits, id, job.crop, st, &raw);
+            if (!got && id == "round" && !job.cost_crop.empty()) {
+                got = read_stat_region(digits, id, job.cost_crop, st, &raw);
+            }
             LOGD("vision", "stat %s: '%s' %s", id.c_str(), raw.c_str(), got ? "ok" : "rejected");
             if (!got) continue;
             std::lock_guard<std::mutex> lk(mu_);
