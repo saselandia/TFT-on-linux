@@ -72,6 +72,10 @@ struct PanelHit {
     double x0 = 0, y0 = 0, x1 = 0, y1 = 0;
     int comp = -1;         // >= 0: make this comp the active one
     int suggest_mode = -1; // >= 0: switch the comps list mode
+    bool collapse = false; // header: fold/unfold the panel
+    bool swallow = false;  // panel background: the click stays on the PC and does nothing
+    int item = -1;         // hover only: completed item index (tooltip with its components)
+    std::string label;     // hover only: item name when it is unknown to the set
 };
 
 // Everything the HUD needs to draw the OP.GG-style layer for one frame
@@ -89,7 +93,9 @@ struct MetaOverlayModel {
     size_t learned_total = 0;
     std::vector<SynergyCount> synergies;
     std::vector<CompFit> suggestions; // rank_comps() of the current game
-    int suggest_mode = 0;             // 0: by your units (bought + shop) · 1: best meta comps by tier
+    int suggest_mode = 0;             // 0: your units (bought + shop) · 1: only the current shop · 2: meta by tier
+    bool collapsed = false;           // panel folded to its header (click the header)
+    double mouse_x = -1, mouse_y = -1; // window pixels, for item tooltips
     mutable std::vector<PanelHit> hits; // rebuilt by draw_meta_overlay()
 
     const Comp* active_comp() const;
@@ -128,6 +134,7 @@ public:
     const MetaOverlayModel& model();
     // Left click at window pixels: true when it hit the F3 panel (the click must not reach the phone)
     bool click(double wx, double wy, TftInputEngine& input);
+    void set_mouse(double wx, double wy) { model_.mouse_x = wx; model_.mouse_y = wy; }
     const SetData& set() const { return set_; }
 
 private:

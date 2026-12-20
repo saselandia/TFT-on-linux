@@ -222,6 +222,7 @@ int run_demo_session(const AppConfig& cfg) {
                     running = false;
                     break;
                 case SDL_MOUSEMOTION:
+                    meta.set_mouse(ev.motion.x * dpi_sx, ev.motion.y * dpi_sy);
                     input.on_mouse_motion(ev.motion.x * dpi_sx, ev.motion.y * dpi_sy, vp);
                     break;
                 case SDL_MOUSEBUTTONDOWN:
@@ -586,6 +587,7 @@ int run_play_session(const AppConfig& cfg) {
                     }
                     break;
                 case SDL_MOUSEMOTION:
+                    meta.set_mouse(ev.motion.x * dpi_sx, ev.motion.y * dpi_sy);
                     input.on_mouse_motion(ev.motion.x * dpi_sx, ev.motion.y * dpi_sy, vp);
                     break;
                 case SDL_MOUSEBUTTONDOWN:

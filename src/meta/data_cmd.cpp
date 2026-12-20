@@ -79,6 +79,7 @@ size_t fetch_icons(const SetData& set, bool force, size_t& missing_after) {
     for (const auto& c : set.champions) queue(c.icon_url, c.icon_file);
     for (const auto& t : set.traits) queue(t.icon_url, t.icon_file);
     for (const auto& i : set.items) queue(i.icon_url, i.icon_file);
+    for (const auto& i : set.components) queue(i.icon_url, i.icon_file);
 
     if (queued > 0) {
         LOGI("data", "Downloading %zu icons from CommunityDragon...", queued);

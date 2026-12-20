@@ -249,6 +249,27 @@ bool build_set_from_cdragon(const std::string& json_primary, const std::string* 
 
     // Completed craftable items (two components), deduplicated by display name
     std::set<std::string> seen_items;
+    std::map<std::string, const json*> by_api;
+    if (root.contains("items") && root["items"].is_array()) {
+        for (const auto& it : root["items"]) by_api[jstr(it, "apiName")] = &it;
+    }
+    std::map<std::string, int> component_index;
+    auto component = [&](const std::string& api) -> int {
+        if (auto f = component_index.find(api); f != component_index.end()) return f->second;
+        auto e = by_api.find(api);
+        if (e == by_api.end()) return -1;
+        SetItem c;
+        c.api = api;
+        c.name = jstr(*e->second, "name");
+        if (c.name.empty() || c.name.rfind("tft_item_name", 0) == 0) return -1;
+        c.name_en = en(api, c.name);
+        c.icon_url = cdragon_asset_url(jstr(*e->second, "icon"));
+        c.icon_file = icon_file_for("items", api);
+        int idx = static_cast<int>(out.components.size());
+        out.components.push_back(std::move(c));
+        component_index[api] = idx;
+        return idx;
+    };
     if (root.contains("items") && root["items"].is_array()) {
         for (const auto& it : root["items"]) {
             std::string api = jstr(it, "apiName");
@@ -262,6 +283,12 @@ bool build_set_from_cdragon(const std::string& json_primary, const std::string* 
             item.name_en = en(api, item.name);
             item.icon_url = cdragon_asset_url(jstr(it, "icon"));
             item.icon_file = icon_file_for("items", api);
+            for (const auto& part : it["composition"]) {
+                if (!part.is_string()) continue;
+                int ci = component(part.get<std::string>());
+                if (ci >= 0) item.components.push_back(ci);
+            }
+            if (item.components.size() != 2) item.components.clear();
             out.items.push_back(std::move(item));
         }
     }
@@ -294,7 +321,12 @@ std::string serialize_set_json(const SetData& d) {
     j["items"] = json::array();
     for (const auto& i : d.items) {
         j["items"].push_back({{"api", i.api}, {"name", i.name}, {"name_en", i.name_en},
-                              {"icon_url", i.icon_url}, {"icon_file", i.icon_file}});
+                              {"icon_url", i.icon_url}, {"icon_file", i.icon_file}, {"components", i.components}});
+    }
+    j["components"] = json::array();
+    for (const auto& i : d.components) {
+        j["components"].push_back({{"api", i.api}, {"name", i.name}, {"name_en", i.name_en},
+                                   {"icon_url", i.icon_url}, {"icon_file", i.icon_file}});
     }
     return j.dump(1);
 }
@@ -341,7 +373,27 @@ bool parse_set_json(const std::string& text, SetData& out, std::string* err) {
         it.name_en = jstr(i, "name_en");
         it.icon_url = jstr(i, "icon_url");
         it.icon_file = jstr(i, "icon_file");
+        if (i.contains("components") && i["components"].is_array()) {
+            for (const auto& c : i["components"]) if (c.is_number_integer()) it.components.push_back(c.get<int>());
+        }
         out.items.push_back(std::move(it));
+    }
+    for (const auto& i : j.value("components", json::array())) {
+        SetItem it;
+        it.api = jstr(i, "api");
+        it.name = jstr(i, "name");
+        it.name_en = jstr(i, "name_en");
+        it.icon_url = jstr(i, "icon_url");
+        it.icon_file = jstr(i, "icon_file");
+        out.components.push_back(std::move(it));
+    }
+    for (auto& it : out.items) {
+        for (int c : it.components) {
+            if (c < 0 || c >= static_cast<int>(out.components.size())) {
+                it.components.clear();
+                break;
+            }
+        }
     }
     if (out.champions.empty()) {
         if (err) *err = "set.json has no champions";
