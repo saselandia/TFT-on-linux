@@ -15,7 +15,7 @@ En 2026, Riot Vanguard (`vgk.sys`) bloquea el cliente de PC en Linux/VMs y **Mob
 
 | Característica | `scrcpy` puro | `Ankk4/tft-linux` | `QtScrcpy` / `scrcpy-mask` | **TFTLinux** |
 |---|---|---|---|---|
-| **Protocolo `scrcpy v5.1` + Virtual Display 16:9** | ✅ | ❌ (solo espejo) | ❌ / ⚠️ | ✅ (`1920x1080/240` o `--1440p` + fallback espejo) |
+| **Protocolo `scrcpy v5.1` + Virtual Display 16:9** | ✅ | ❌ (solo espejo) | ❌ / ⚠️ | ✅ (`1280x720/160` por defecto, `--1080p`/`--1440p` + fallback espejo) |
 | **Latencia de atajos (`D`, `F`, `1-5`)** | ❌ | ⚠️ 3 saltos USB (`uhid→getevent→2º server`) | ✅ | ✅ **1 solo socket `TCP_NODELAY` (< 0,5 ms)** |
 | **`E` — Vender unidad bajo el cursor** | ❌ | ❌ (imposible sin posición ratón) | ❌ | ✅ **Arrastre táctil interpolado desde el cursor** |
 | **`W` — Subir/bajar del banquillo bajo cursor** | ❌ | ❌ | ❌ | ✅ **Detección automática tablero ↔ banquillo** |
@@ -69,11 +69,14 @@ sudo udevadm control --reload-rules && sudo udevadm trigger
 3. Lanza TFT directamente en una **pantalla virtual 16:9** con la pantalla física del móvil apagada y audio en tu PC:
 
 ```bash
-# 1080p Virtual Display (recomendado, 60 fps, pantalla física apagada, audio PipeWire)
+# 720p Virtual Display (por defecto: el móvil se calienta menos; el PC lo escala a la ventana)
 tft-linux play
 
 # 1440p Virtual Display a pantalla completa (ideal para monitores 2560x1440)
 tft-linux play --1440p --fullscreen
+
+# Interfaz compacta de TFT (tienda pequeña) a 720p
+tft-linux play --compact --fullscreen
 
 # Modo espejo físico (si tu móvil tiene Android < 10 o bloquea pantallas virtuales)
 tft-linux play --mirror

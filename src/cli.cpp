@@ -54,10 +54,12 @@ void print_usage(const char* prog) {
         "              'data status' shows the cached set and loaded comps\n"
         "  vision      Test the shop OCR on a capture: vision --image cap.png [--dump DIR]\n\n"
         "Display & Launch Options:\n"
-        "  --virtual SPEC      Virtual display WxH/DPI (default: 1920x1080/240)\n"
+        "  --virtual SPEC      Virtual display WxH/DPI (default: 1280x720/160)\n"
+        "  --720p              Shortcut for --virtual 1280x720/160 (default: phone runs cooler,\n"
+        "                      the PC scales it up to the window)\n"
         "  --1440p             Shortcut for --virtual 2560x1440/320\n"
         "  --1080p             Shortcut for --virtual 1920x1080/240\n"
-        "  --compact           TFT Mobile compact UI: 2560x1448 virtual display (not exact 16:9,\n"
+        "  --compact           TFT Mobile compact UI: 1280x724 virtual display (not exact 16:9,\n"
         "                      so TFT uses its smaller shop) + profile tft-mobile-compact\n"
         "  --dpi N             Virtual display density (lower = smaller TFT UI/shop),\n"
         "                      e.g. --1440p --dpi 240 (default 320 for 1440p)\n"
@@ -186,12 +188,15 @@ CliParseResult parse_cli(int argc, char** argv) {
         } else if (arg == "--1440p") {
             cfg.virtual_display = true;
             cfg.virtual_spec = "2560x1440/320";
+        } else if (arg == "--720p") {
+            cfg.virtual_display = true;
+            cfg.virtual_spec = "1280x720/160";
         } else if (arg == "--1080p") {
             cfg.virtual_display = true;
             cfg.virtual_spec = "1920x1080/240";
         } else if (arg == "--compact") {
             cfg.virtual_display = true;
-            cfg.virtual_spec = "2560x1448/320";
+            cfg.virtual_spec = "1280x724/160";
             if (cfg.profile_name.empty()) cfg.profile_name = "tft-mobile-compact";
         } else if (arg == "--dpi") {
             std::string v = need_arg(arg);

@@ -40,6 +40,8 @@ Los nombres pueden ir en español, inglés o `apiName` (sin importar tildes ni m
 |---|---|
 | `F3` | Mostrar/ocultar el panel lateral (comp, rasgos, unidades, objetos BiS, posicionamiento, notas y lectura de la tienda) |
 | `F6` / `F7` | Comp anterior / siguiente |
+| `Ctrl+F7` | Elegir la comp sugerida (la que mejor encaja con lo que has comprado) |
+| `Ctrl+F6` | Lista de comps: según mis unidades ↔ mejores del meta (también con clic en las pestañas) |
 | `F10` | Guardar el frame **crudo** del móvil (sin HUD) en `~/.cache/tft-linux/captures/` |
 
 Bordes en las cartas de la tienda: **dorado** si la unidad está en la comp activa y **naranja con ★ CARRY** si es un carry. Con el panel abierto, las demás cartas muestran el nombre leído.
@@ -72,10 +74,14 @@ La densidad de la pantalla virtual decide lo grande que se ve la interfaz de TFT
 TFT Mobile no hace caso a la densidad (`--dpi`) y escala toda la interfaz con la resolución. Pero si la pantalla es **exactamente** 16:9 (1920x1080, 2560x1440…) cree que es un móvil y pone la tienda gigante. Con un tamaño apenas descuadrado usa una interfaz más pequeña, sin cambiar el tamaño de las unidades (truco documentado para Waydroid con `wm size 1920x1085`).
 
 ```bash
-tft-linux play --compact --fullscreen   # 2560x1448 + perfil tft-mobile-compact
+tft-linux play --compact --fullscreen   # 1280x724 + perfil tft-mobile-compact
 ```
 
 La tienda sigue arriba: su posición la decide el juego.
+
+### 720p por defecto (móvil más fresco)
+
+Desde el 20-dic la pantalla virtual es de 720p por defecto (`1280x720/160`, y `1280x724/160` con `--compact`). El móvil dibuja y codifica la cuarta parte de píxeles que a 1440p, así que se calienta y gasta menos batería, y el PC lo escala a la ventana manteniendo la proporción. Los perfiles usan coordenadas relativas, así que siguen valiendo. El OCR lee bien los nombres a 720p; para las líneas de rasgos de las cartas, que salen muy pequeñas, se binariza con un umbral más bajo. Si quieres más nitidez: `--1080p`, `--1440p` o `--virtual 2560x1448/320` con `--profile tft-mobile-compact`.
 
 ## Fase 2: contadores, campeones aprendidos y copias
 
@@ -101,3 +107,5 @@ La tienda sigue arriba: su posición la decide el juego.
 **Meta.** Las comps son JSON del repositorio público. Al arrancar, si la copia local tiene más de 24 horas, se descarga en segundo plano la nueva versión de `data/comps/set19-meta.json` desde la rama `main`; solo se usa si es un JSON de comps válido, y se aplica en el siguiente arranque. Para forzarlo: `tft-linux data comps`. Para usar otra fuente: `TFT_LINUX_COMPS_URL=https://.../mis-comps.json`. Para desactivarlo: `TFT_LINUX_NO_META_UPDATE=1`. No se hace scraping de webs de tier lists.
 
 **Tiers de aumentos.** En las rondas de aumento (2-1, 3-2 y 4-2), cada 2 segundos se pasa un OCR de texto disperso por la zona central de la pantalla. Los nombres que encuentra se comparan con `data/augments/set19-augments.json` y cada aumento reconocido muestra encima una etiqueta "TIER S/A/B/C". Origen de los datos: los tiers son de PivotTFT (parche 19.1), con S y A completos y B y C parciales; los nombres en español, de MetaTFT. Solo S y A tienen nombre en español, así que un aumento B o C cuyo nombre esté traducido en el cliente no muestra etiqueta. Para comprobarlo sobre una captura: `tft-linux vision --image captura.png`, que también lista los aumentos.
+
+**Comps sugeridas.** El panel F3 ordena las comps según lo que llevas comprado en la partida: cada unidad de la comp que tienes suma (los carries cuentan doble y un 2★ un poco más), las que salen ahora en la tienda suman un poco y el tier solo desempata. Muestra las 3 mejores con `tienes/total`, si tienes el carry y cuántas hay en la tienda. `Ctrl+F7` cambia a la primera. Encima hay dos pestañas, **Según mis unidades** y **Mejores del meta** (las comps por tier, sin mirar lo que tienes); se cambian con un clic o con `Ctrl+F6`. Un clic en cualquier comp de la lista la hace la activa. Los clics sobre el panel no llegan al móvil. Solo cuentan las unidades compradas en la tienda: las del carrusel, los orbes y lo que ya está en la banca no se detectan todavía. La comp resaltada no cambia sola: si otra encaja claramente mejor (3+ unidades y más que la activa) sale un aviso una sola vez.

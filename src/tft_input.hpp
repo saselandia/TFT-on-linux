@@ -49,6 +49,8 @@ struct SystemCommand {
     bool toggle_meta_panel = false; // F3
     bool next_comp = false;         // F7
     bool prev_comp = false;         // F6
+    bool pick_suggested_comp = false; // Ctrl+F7: jump to the comp that best fits this game
+    bool toggle_suggest_mode = false; // Ctrl+F6: comps list by your units <-> best meta comps
     bool capture_frame = false;     // F10: dump raw decoded frame to PNG (OCR calibration)
     bool shop_changed = false;      // reroll / buy / shop toggle / lock: rescan shop
     bool sold_unit = false;         // E: the overlay infers which unit from the gold delta

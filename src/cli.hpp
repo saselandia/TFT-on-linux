@@ -30,7 +30,7 @@ struct AppConfig {
 
     // Display mode
     bool virtual_display = true;
-    std::string virtual_spec = "1920x1080/240"; // WIDTHxHEIGHT/DPI
+    std::string virtual_spec = "1280x720/160"; // WIDTHxHEIGHT/DPI (720p: the phone renders less, runs cooler)
     int virtual_dpi = 0; // --dpi: overrides the density in virtual_spec (lower = smaller TFT UI)
     bool flex_display = false;
     bool auto_launch_tft = true;
