@@ -57,7 +57,7 @@ struct ServerLaunchOptions {
     std::string server_jar_path;
     std::string server_version;
     bool virtual_display = true;
-    std::string virtual_spec = "1920x1080/240";
+    std::string virtual_spec = "1280x720/160";
     bool flex_display = false;
     std::string video_codec = "h264";
     uint32_t video_bitrate = 12'000'000;

@@ -189,7 +189,7 @@ void test_cli_parser() {
         const char* argv_c[] = {"tft-linux", "play", "--compact", "--fullscreen"};
         auto r = parse_cli(4, const_cast<char**>(argv_c));
         EXPECT_TRUE(r.ok);
-        EXPECT_EQ(r.config.virtual_spec, std::string("2560x1448/320"));
+        EXPECT_EQ(r.config.virtual_spec, std::string("1280x724/160"));
         EXPECT_EQ(r.config.profile_name, std::string("tft-mobile-compact"));
     }
 }

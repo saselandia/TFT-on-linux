@@ -220,7 +220,9 @@ std::vector<std::string> read_card_traits(OcrEngine& ocr, const std::array<GrayI
     for (const auto& crop : lines) {
         if (crop.empty()) continue;
         int conf = 0;
-        std::string raw = ocr.read_line(prepare_for_ocr(crop, 64, 200), &conf);
+        // Low-res streams (720p): upscaling blurs the white strokes, so binarize a bit lower
+        int thr = crop.h < 32 ? 160 : 200;
+        std::string raw = ocr.read_line(prepare_for_ocr(crop, 64, thr), &conf);
         std::string t = clean_trait_line(raw, conf);
         LOGD("vision", "trait line '%s' (conf %d) -> '%s'", raw.c_str(), conf, t.c_str());
         if (!t.empty()) out.push_back(t);

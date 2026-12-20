@@ -74,10 +74,14 @@ La densidad de la pantalla virtual decide lo grande que se ve la interfaz de TFT
 TFT Mobile no hace caso a la densidad (`--dpi`) y escala toda la interfaz con la resolución. Pero si la pantalla es **exactamente** 16:9 (1920x1080, 2560x1440…) cree que es un móvil y pone la tienda gigante. Con un tamaño apenas descuadrado usa una interfaz más pequeña, sin cambiar el tamaño de las unidades (truco documentado para Waydroid con `wm size 1920x1085`).
 
 ```bash
-tft-linux play --compact --fullscreen   # 2560x1448 + perfil tft-mobile-compact
+tft-linux play --compact --fullscreen   # 1280x724 + perfil tft-mobile-compact
 ```
 
 La tienda sigue arriba: su posición la decide el juego.
+
+### 720p por defecto (móvil más fresco)
+
+Desde el 20-dic la pantalla virtual es de 720p por defecto (`1280x720/160`, y `1280x724/160` con `--compact`). El móvil dibuja y codifica la cuarta parte de píxeles que a 1440p, así que se calienta y gasta menos batería, y el PC lo escala a la ventana manteniendo la proporción. Los perfiles usan coordenadas relativas, así que siguen valiendo. El OCR lee bien los nombres a 720p; para las líneas de rasgos de las cartas, que salen muy pequeñas, se binariza con un umbral más bajo. Si quieres más nitidez: `--1080p`, `--1440p` o `--virtual 2560x1448/320` con `--profile tft-mobile-compact`.
 
 ## Fase 2: contadores, campeones aprendidos y copias
 
