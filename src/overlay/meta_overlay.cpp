@@ -234,7 +234,8 @@ void draw_panel(cairo_t* cr, const ViewportTransform& vp, const MetaOverlayModel
                 double pulse, double scale) {
     const double pad = 12 * scale;
     const double pw = 340 * scale;
-    const double px = vp.dst_x + 10 * scale;
+    // Right of TFT's item column (left edge, ~6.5% of the width) so items stay visible and draggable
+    const double px = vp.dst_x + vp.dst_w * 0.068;
     const double py = vp.dst_y + 48 * scale;
     const double inner = pw - pad * 2;
     const double max_h = vp.dst_h - 60 * scale;
@@ -245,8 +246,37 @@ void draw_panel(cairo_t* cr, const ViewportTransform& vp, const MetaOverlayModel
 
     std::string title = "TFT META";
     if (m.set && !m.set->set_mutator.empty()) title += " · Set " + std::to_string(m.set->set_number);
-    y += text(cr, x, y, title, font("Sans Bold", 15 * scale), kGold);
-    y += text(cr, x, y, "F3 ocultar · F6/F7 cambiar comp · clic en una comp para elegirla · F10 captura", font("Sans", 10 * scale), kMuted) + 6 * scale;
+    {
+        double hy = y;
+        double th = text(cr, x, y, title, font("Sans Bold", 15 * scale), kGold);
+        text(cr, x + inner - 14 * scale, y, m.collapsed ? "▸" : "▾", font("Sans Bold", 15 * scale), kGold);
+        y += th;
+        PanelHit hh;
+        hh.x0 = px; hh.y0 = py; hh.x1 = px + pw; hh.y1 = hy + th;
+        hh.collapse = true;
+        m.hits.push_back(hh);
+    }
+    if (m.collapsed) {
+        const Comp* ac = m.active_comp();
+        if (ac) y += text(cr, x, y, (ac->tier.empty() ? "" : ac->tier + " · ") + ac->name, font("Sans", 10.5 * scale), kText, inner);
+        y += pad;
+        cairo_pattern_t* content = cairo_pop_group(cr);
+        rounded_rect(cr, px, py, pw, y - py, 12 * scale);
+        set_rgba(cr, kPanelBg);
+        cairo_fill_preserve(cr);
+        set_rgba(cr, 0xC89B3CAAu);
+        cairo_set_line_width(cr, 1.5);
+        cairo_stroke(cr);
+        cairo_set_source(cr, content);
+        cairo_paint(cr);
+        cairo_pattern_destroy(content);
+        PanelHit bg;
+        bg.x0 = px; bg.y0 = py; bg.x1 = px + pw; bg.y1 = y;
+        bg.swallow = true;
+        m.hits.push_back(bg);
+        return;
+    }
+    y += text(cr, x, y, "Clic en el título: plegar · F3 ocultar · F6/F7 comp · F10 captura", font("Sans", 10 * scale), kMuted) + 6 * scale;
 
     // Live HUD counters (Phase 2): round, gold + interest, level/XP, streak
     const HudStats& st = m.shop.stats;
@@ -319,8 +349,8 @@ void draw_panel(cairo_t* cr, const ViewportTransform& vp, const MetaOverlayModel
         // Panel content is drawn in a group at the same origin, so window coords == drawing coords
         const double tab_h = 20 * scale;
         double tx = x;
-        const char* tabs[2] = {"Según mis unidades", "Mejores del meta"};
-        for (int t = 0; t < 2; ++t) {
+        const char* tabs[3] = {"Mis unidades", "Tienda", "Meta"};
+        for (int t = 0; t < 3; ++t) {
             bool on = m.suggest_mode == t;
             double tw = 0;
             cairo_save(cr);
@@ -343,6 +373,9 @@ void draw_panel(cairo_t* cr, const ViewportTransform& vp, const MetaOverlayModel
 
         std::vector<CompFit> rows = m.suggestions;
         if (m.suggest_mode == 1) {
+            // Only what the shop offers right now: most comp units in the shop first
+            std::stable_sort(rows.begin(), rows.end(), [](const CompFit& a, const CompFit& b) { return a.in_shop > b.in_shop; });
+        } else if (m.suggest_mode == 2) {
             auto rank = [](const std::string& t) { return t == "S" ? 0 : t == "A" ? 1 : t == "B" ? 2 : t == "C" ? 3 : 4; };
             std::stable_sort(rows.begin(), rows.end(), [&](const CompFit& a, const CompFit& b) {
                 return rank((*m.comps)[static_cast<size_t>(a.index)].tier) < rank((*m.comps)[static_cast<size_t>(b.index)].tier);
@@ -350,11 +383,12 @@ void draw_panel(cairo_t* cr, const ViewportTransform& vp, const MetaOverlayModel
         }
         bool any = false;
         for (const auto& f : rows) any |= f.have > 0 || f.in_shop > 0;
-        std::string hint = m.suggest_mode == 1 ? "Clic para elegir · Ctrl+F6 cambia de lista"
+        std::string hint = m.suggest_mode == 2 ? "Las mejores por tier · clic para elegir · Ctrl+F6 cambia de lista"
+                         : m.suggest_mode == 1 ? "Por lo que sale ahora en la tienda · clic para elegir"
                          : any ? "Por lo que compras y la tienda · clic para elegir · Ctrl+F7 la 1ª"
                                : "Compra unidades y se ordenan solas · clic para elegir";
         y += text(cr, x, y, hint, font("Sans", 9.5 * scale), kMuted, inner) + 3 * scale;
-        size_t max_rows = m.suggest_mode == 1 ? 5 : 3;
+        size_t max_rows = m.suggest_mode == 2 ? 5 : 4;
         for (size_t i = 0; i < rows.size() && i < max_rows; ++i) {
             const CompFit& f = rows[i];
             const Comp& c = (*m.comps)[static_cast<size_t>(f.index)];
@@ -362,10 +396,23 @@ void draw_panel(cairo_t* cr, const ViewportTransform& vp, const MetaOverlayModel
             if (f.have > 0 || m.suggest_mode == 0) line += " — " + std::to_string(f.have) + "/" + std::to_string(f.total);
             if (f.carry_owned) line += " · carry ✓";
             if (f.in_shop) line += " · " + std::to_string(f.in_shop) + " en tienda";
-            if (f.index == m.comp_index) line += "  ◀ activa";
+            if (f.index == m.comp_index) line += "  ◀";
             double row_y = y;
-            y += text(cr, x, y, line, font(f.index == m.comp_index ? "Sans Bold" : "Sans", 10.5 * scale),
-                      f.index == m.comp_index ? kGold : kText, inner) + 3 * scale;
+            // Carry portraits first, then the text
+            const double rsz = 20 * scale;
+            double rx = x;
+            int shown = 0;
+            for (const auto& u : c.units) {
+                if (!u.carry || shown == 2) continue;
+                const SetChampion* ch = (u.champion >= 0 && m.set) ? &m.set->champions[static_cast<size_t>(u.champion)] : nullptr;
+                icon(cr, icons, ch ? ch->icon_file : "", rx, y, rsz, ch ? cost_rgba(ch->cost) : 0x475569FFu, u.name, 1.2);
+                rx += rsz + 3 * scale;
+                ++shown;
+            }
+            if (shown) rx += 3 * scale;
+            double th = text(cr, rx, y + 2 * scale, line, font(f.index == m.comp_index ? "Sans Bold" : "Sans", 10.5 * scale),
+                             f.index == m.comp_index ? kGold : kText, x + inner - rx);
+            y += std::max(rsz, th + 2 * scale) + 4 * scale;
             PanelHit h;
             h.x0 = x; h.y0 = row_y - 1 * scale; h.x1 = x + inner; h.y1 = y;
             h.comp = f.index;
@@ -422,11 +469,46 @@ void draw_panel(cairo_t* cr, const ViewportTransform& vp, const MetaOverlayModel
             y += isz + 10 * scale;
         }
 
-        // Units grid
-        y += section_title(cr, x, y, "UNIDADES", scale);
+        // What to buy right now: comp units that the shop shows
+        {
+            std::vector<std::pair<int, const CompUnit*>> buy; // (slot, unit)
+            for (int i = 0; i < kShopSlots; ++i) {
+                int champ = m.shop.slots[static_cast<size_t>(i)].champion;
+                if (champ < 0) continue;
+                for (const auto& u : comp->units) if (u.champion == champ) { buy.emplace_back(i, &u); break; }
+            }
+            if (!buy.empty()) {
+                y += section_title(cr, x, y, "COMPRA AHORA", scale);
+                const double bsz = 30 * scale;
+                double bx = x;
+                for (const auto& [slot, u] : buy) {
+                    const SetChampion& ch = m.set->champions[static_cast<size_t>(u->champion)];
+                    icon(cr, icons, ch.icon_file, bx, y, bsz, u->carry ? kCarry : kGold, ch.name, 2.0 * scale);
+                    double lw = 0;
+                    text(cr, bx + bsz + 4 * scale, y + 7 * scale, ch.name + " [" + std::to_string(slot + 1) + "]",
+                         font("Sans Bold", 10.5 * scale), u->carry ? kCarry : kGold, -1, false, &lw);
+                    bx += bsz + lw + 14 * scale;
+                    if (bx > x + inner - 60 * scale) {
+                        bx = x;
+                        y += bsz + 4 * scale;
+                    }
+                }
+                if (bx > x) y += bsz;
+                y += 8 * scale;
+            }
+        }
+
+        // Units grid: portrait, name and its items underneath (hover an item: what it is made of)
+        y += section_title(cr, x, y, "UNIDADES Y OBJETOS", scale);
         const double usz = 50 * scale;
         const double gap = (inner - usz * 5) / 4.0;
+        const double isz = (usz - 4 * scale) / 3.0;
+        bool row_items = false;
         int col = 0;
+        auto end_row = [&]() {
+            y += usz + 16 * scale + (row_items ? isz + 4 * scale : 0);
+            row_items = false;
+        };
         for (const auto& u : comp->units) {
             double ux = x + col * (usz + gap);
             const SetChampion* ch = (u.champion >= 0) ? &m.set->champions[static_cast<size_t>(u.champion)] : nullptr;
@@ -440,42 +522,32 @@ void draw_panel(cairo_t* cr, const ViewportTransform& vp, const MetaOverlayModel
             icon(cr, icons, ch ? ch->icon_file : "", ux, y, usz, ch ? cost_rgba(ch->cost) : 0x475569FFu, u.name,
                  2.2 * scale);
             if (u.carry) text(cr, ux + usz - 13 * scale, y - 2 * scale, "★", font("Sans Bold", 13 * scale), kCarry);
+            if (int n = owned_count(m, u.champion)) {
+                text(cr, ux + 3 * scale, y + usz - 15 * scale, "×" + std::to_string(n), font("Sans Bold", 10 * scale), 0x2DD4BFFFu);
+            }
             std::string nm = ch ? ch->name : u.name + "?";
-            text(cr, ux + usz * 0.5, y + usz + 2 * scale, nm, font("Sans", 9.5 * scale), ch ? kText : 0xF87171FFu,
+            text(cr, ux + usz * 0.5, y + usz + 1 * scale, nm, font("Sans", 9.5 * scale), ch ? kText : 0xF87171FFu,
                  -1, true);
+            double iy = y + usz + 14 * scale;
+            for (size_t k = 0; k < u.items.size() && k < 3; ++k) {
+                int id = k < u.item_ids.size() ? u.item_ids[k] : -1;
+                double ix = ux + k * (isz + 2 * scale);
+                icon(cr, icons, id >= 0 ? m.set->items[static_cast<size_t>(id)].icon_file : "", ix, iy, isz,
+                     0xC89B3C99u, u.items[k], 1.0);
+                PanelHit h;
+                h.x0 = ix; h.y0 = iy; h.x1 = ix + isz; h.y1 = iy + isz;
+                h.item = id;
+                h.label = u.items[k];
+                m.hits.push_back(h);
+                row_items = true;
+            }
             if (++col == 5) {
                 col = 0;
-                y += usz + 20 * scale;
+                end_row();
             }
         }
-        if (col != 0) y += usz + 20 * scale;
+        if (col != 0) end_row();
         y += 4 * scale;
-
-        // Carries + BiS items
-        bool any_items = false;
-        for (const auto& u : comp->units) any_items |= !u.items.empty();
-        if (any_items) {
-            y += section_title(cr, x, y, "OBJETOS (BiS)", scale);
-            const double isz = 26 * scale;
-            for (const auto& u : comp->units) {
-                if (u.items.empty()) continue;
-                const SetChampion* ch = (u.champion >= 0) ? &m.set->champions[static_cast<size_t>(u.champion)] : nullptr;
-                icon(cr, icons, ch ? ch->icon_file : "", x, y, isz, ch ? cost_rgba(ch->cost) : 0x475569FFu, u.name, 1.6);
-                double ix = x + isz + 8 * scale;
-                for (size_t k = 0; k < u.items.size(); ++k) {
-                    int id = k < u.item_ids.size() ? u.item_ids[k] : -1;
-                    icon(cr, icons, id >= 0 ? m.set->items[static_cast<size_t>(id)].icon_file : "", ix, y, isz,
-                         0xC89B3C99u, u.items[k], 1.2);
-                    ix += isz + 4 * scale;
-                }
-                std::string names;
-                for (size_t k = 0; k < u.items.size(); ++k) names += (k ? ", " : "") + u.items[k];
-                double h = text(cr, ix + 4 * scale, y + 1 * scale, names, font("Sans", 9.5 * scale), kMuted,
-                                x + inner - ix - 4 * scale);
-                y += std::max(isz, h) + 6 * scale;
-            }
-            y += 4 * scale;
-        }
 
         // Positioning
         bool any_pos = false;
@@ -518,6 +590,16 @@ void draw_panel(cairo_t* cr, const ViewportTransform& vp, const MetaOverlayModel
 
     cairo_pattern_t* content = cairo_pop_group(cr);
     double ph = std::min(y - py, max_h);
+    {
+        // Hits are checked in order: drop the ones cut off by the panel height, then the background
+        std::vector<PanelHit> kept;
+        for (const auto& h : m.hits) if (h.y0 < py + ph) kept.push_back(h);
+        m.hits = std::move(kept);
+        PanelHit bg;
+        bg.x0 = px; bg.y0 = py; bg.x1 = px + pw; bg.y1 = py + ph;
+        bg.swallow = true;
+        m.hits.push_back(bg);
+    }
     rounded_rect(cr, px, py, pw, ph, 12 * scale);
     set_rgba(cr, kPanelBg);
     cairo_fill_preserve(cr);
@@ -531,6 +613,51 @@ void draw_panel(cairo_t* cr, const ViewportTransform& vp, const MetaOverlayModel
     cairo_paint(cr);
     cairo_restore(cr);
     cairo_pattern_destroy(content);
+}
+
+// Hovering an item under a unit: its name and the two components it is crafted from
+void draw_item_tooltip(cairo_t* cr, const MetaOverlayModel& m, IconCache& icons, double scale) {
+    const PanelHit* hit = nullptr;
+    for (const auto& h : m.hits) {
+        if ((h.item >= 0 || !h.label.empty()) && m.mouse_x >= h.x0 && m.mouse_x <= h.x1 && m.mouse_y >= h.y0 &&
+            m.mouse_y <= h.y1) {
+            hit = &h;
+            break;
+        }
+    }
+    if (!hit || !m.set) return;
+    const SetItem* it = hit->item >= 0 && hit->item < static_cast<int>(m.set->items.size())
+                            ? &m.set->items[static_cast<size_t>(hit->item)] : nullptr;
+    const double pad = 8 * scale, csz = 26 * scale;
+    const double w = 250 * scale;
+    double x = hit->x1 + 8 * scale, y = hit->y0;
+    bool has_parts = it && it->components.size() == 2;
+    double h = pad * 2 + 18 * scale + (has_parts ? csz + 6 * scale : 16 * scale);
+    rounded_rect(cr, x, y, w, h, 8 * scale);
+    set_rgba(cr, 0x0A1220F5u);
+    cairo_fill_preserve(cr);
+    set_rgba(cr, 0xC89B3CFFu);
+    cairo_set_line_width(cr, 1.5);
+    cairo_stroke(cr);
+    double ty = y + pad;
+    ty += text(cr, x + pad, ty, it ? it->name : hit->label, font("Sans Bold", 11.5 * scale), kGold, w - pad * 2) + 4 * scale;
+    if (has_parts) {
+        double cx = x + pad;
+        for (size_t k = 0; k < 2; ++k) {
+            const SetItem& part = m.set->components[static_cast<size_t>(it->components[k])];
+            icon(cr, icons, part.icon_file, cx, ty, csz, 0x94A3B8FFu, part.name, 1.0);
+            double lw = 0;
+            text(cr, cx + csz + 4 * scale, ty + 5 * scale, part.name, font("Sans", 10 * scale), kText, -1, false, &lw);
+            cx += csz + lw + 8 * scale;
+            if (k == 0) {
+                text(cr, cx, ty + 4 * scale, "+", font("Sans Bold", 12 * scale), kMuted);
+                cx += 12 * scale;
+            }
+        }
+    } else {
+        text(cr, x + pad, ty, it ? "Componentes: ejecuta 'tft-linux data update'" : "Objeto no reconocido en el set",
+             font("Sans", 9.5 * scale), kMuted, w - pad * 2);
+    }
 }
 
 } // namespace
@@ -597,7 +724,10 @@ void draw_meta_overlay(cairo_t* cr, const ViewportTransform& vp, const TftProfil
         cairo_set_line_width(cr, 3.0 * scale);
         cairo_stroke(cr);
     }
-    if (m.panel_visible) draw_panel(cr, vp, m, icons, pulse, scale);
+    if (m.panel_visible) {
+        draw_panel(cr, vp, m, icons, pulse, scale);
+        draw_item_tooltip(cr, m, icons, scale);
+    }
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -794,9 +924,11 @@ void MetaOverlayController::handle(const SystemCommand& cmd, const DecodedFrame&
         input.push_toast("Comp: " + comps_[static_cast<size_t>(model_.comp_index)].name, kGold);
     }
     if (cmd.toggle_suggest_mode) {
-        model_.suggest_mode = 1 - model_.suggest_mode;
+        model_.suggest_mode = (model_.suggest_mode + 1) % 3;
         model_.panel_visible = true;
-        input.push_toast(model_.suggest_mode ? "Comps: mejores del meta" : "Comps: según mis unidades", kGold);
+        model_.collapsed = false;
+        const char* names[3] = {"según mis unidades", "solo lo que hay en la tienda", "mejores del meta"};
+        input.push_toast(std::string("Comps: ") + names[model_.suggest_mode], kGold);
     }
     if (cmd.pick_suggested_comp) {
         sync_snapshot();
@@ -946,7 +1078,11 @@ bool MetaOverlayController::click(double wx, double wy, TftInputEngine& input) {
     if (!enabled_ || !model_.panel_visible) return false;
     for (const auto& h : model_.hits) {
         if (wx < h.x0 || wx > h.x1 || wy < h.y0 || wy > h.y1) continue;
-        if (h.suggest_mode >= 0) {
+        if (h.item >= 0 || !h.label.empty()) continue; // hover-only spots
+        if (h.swallow) return true;
+        if (h.collapse) {
+            model_.collapsed = !model_.collapsed;
+        } else if (h.suggest_mode >= 0) {
             model_.suggest_mode = h.suggest_mode;
         } else if (h.comp >= 0 && h.comp < static_cast<int>(comps_.size())) {
             model_.comp_index = h.comp;

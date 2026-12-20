@@ -420,7 +420,7 @@ void test_profile_regions() {
 void test_set_data_and_comps() {
     const std::string raw = R"({
       "items": [
-        {"apiName":"TFT_Item_InfinityEdge","name":"Filo infinito","composition":["a","b"],"icon":"assets/x/ie.tex"},
+        {"apiName":"TFT_Item_InfinityEdge","name":"Filo infinito","composition":["TFT_Item_BFSword","TFT_Item_BFSword"],"icon":"assets/x/ie.tex"},
         {"apiName":"TFT_Item_Dup","name":"Filo infinito","composition":["a","b"],"icon":"assets/x/ie2.tex"},
         {"apiName":"TFT_Item_Placeholder","name":"tft_item_name_Foo","composition":["a","b"]},
         {"apiName":"TFT_Item_BFSword","name":"Espada","composition":[]}
@@ -462,6 +462,12 @@ void test_set_data_and_comps() {
     EXPECT_TRUE(parse_set_json(serialize_set_json(set), round));
     EXPECT_EQ(round.champions.size(), set.champions.size());
     EXPECT_EQ(round.find_champion("TFT17_Jhin"), jhin);
+    // Completed items keep their two components (hover tooltip), also after a set.json round trip
+    EXPECT_EQ(set.components.size(), static_cast<size_t>(1));
+    EXPECT_EQ(set.items[0].components, (std::vector<int>{0, 0}));
+    EXPECT_EQ(round.components.size(), static_cast<size_t>(1));
+    EXPECT_EQ(round.items[0].components, (std::vector<int>{0, 0}));
+    if (!round.components.empty()) EXPECT_EQ(round.components[0].name, std::string("Espada"));
 
     std::vector<Comp> comps;
     EXPECT_TRUE(parse_comps_json(R"({"comps":[{"name":"Test","tier":"A","units":[

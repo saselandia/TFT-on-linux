@@ -34,6 +34,7 @@ struct SetItem {
     std::string name_en;
     std::string icon_url;
     std::string icon_file;
+    std::vector<int> components; // indices into SetData::components (empty in old set.json files)
 };
 
 struct SetData {
@@ -43,6 +44,7 @@ struct SetData {
     std::vector<SetChampion> champions;
     std::vector<SetTrait> traits;
     std::vector<SetItem> items;
+    std::vector<SetItem> components; // basic items (sword, bow...) that completed items are made of
 
     bool empty() const { return champions.empty(); }
 
